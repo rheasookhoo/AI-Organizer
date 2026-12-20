@@ -4,10 +4,9 @@ import { after, before, test } from "node:test";
 import { createTestDatabase, find, one, rows } from "../lib/server/db.js";
 import { approvePlan, audit, openWorkspace, recur, saveFocus, saveRecord, saveTask, taskFrom, tasksFrom, undo } from "../lib/server/store.js";
 import { analyseNote, applyReview, noteContext, persistReview, reviewFor, search, similarity } from "../lib/server/workflows.js";
-import { generate, parseModelContent, transcribe } from "../lib/server/ai.js";
+import { generate, parseModelContent } from "../lib/server/ai.js";
 import { exportBackup, restoreBackup } from "../lib/server/backup.js";
-import { extractDocument, validateFile } from "../lib/server/files.js";
-import { noteResult, taskForm } from "../lib/validation.js";
+import { noteExtraction, noteResult, taskForm } from "../lib/validation.js";
 import { defaults, nextOccurrence, priorityFor } from "../lib/domain.js";
 import { createPlan, overlaps } from "../lib/planner.js";
 
@@ -29,13 +28,7 @@ async function fixture(name, result) {
   const content=await readFile(new URL("../samples/"+name,import.meta.url),"utf8");
   const note=await db.tx(tx=>saveRecord(tx,"notes",null,{title:name,kind:"note",content,original:content}));
   const context=await db.tx(tx=>noteContext(tx,note.id));
-  const output=await analyseNote(context,async(kind,input)=>{
-    assert.equal(kind,"note");
-    assert.equal(input.note.content,content);
-    assert.ok(input.tasks.length>0);
-    return {model:"fixture/text:free",result};
-  });
-  await db.tx(tx=>persistReview(tx,context,output));
+  await db.tx(tx=>persistReview(tx,context,{ model:"fixture/text:free",result }));
   return db.tx(tx=>reviewFor(tx,note.id));
 }
 
@@ -210,12 +203,12 @@ test("validated AI output, transient rate limits and a successful provider fixtu
     assert.equal(body.provider.require_parameters,true);
     assert.deepEqual(body.plugins,[{id:"response-healing"}]);
     if(attempts===1)return new Response("",{status:503});
-    return Response.json({choices:[{message:{content:'{"text":"Briefing from measured work"}'}}]});
+    return Response.json({choices:[{message:{content:'{"summary":"Short note summary","tasks":[]}'}}]});
   };
   try {
-    assert.equal((await generate("briefing",{},defaults,mock)).result.text,"Briefing from measured work");
+    assert.equal((await generate({},defaults,mock)).result.summary,"Short note summary");
     assert.equal(attempts,2);
-    await assert.rejects(generate("briefing",{},defaults,async url=>url.endsWith("/models")?Response.json({data:[model]}):new Response("",{status:429})),/rate limited/);
+    await assert.rejects(generate({},defaults,async url=>url.endsWith("/models")?Response.json({data:[model]}):new Response("",{status:429})),/rate limited/);
   }finally{if(before===undefined)delete process.env.OPENROUTER_API_KEY;else process.env.OPENROUTER_API_KEY=before;}
 });
 
@@ -233,22 +226,22 @@ test("configured model fallback validates output and never masks a credential er
     if(url.endsWith("/models"))return Response.json({data:available});
     const {model,response_format}=JSON.parse(request.body);
     calls.push([model,response_format.type]);
-    return model===primary.id ? failPrimary() : fixture('{"text":"Validated fallback"}');
+    return model===primary.id ? failPrimary() : fixture('{"summary":"Validated fallback","tasks":[]}');
   };
   try {
-    const afterInvalidJson=await generate("briefing",{},settings,provider(()=>fixture("invalid")));
-    assert.deepEqual(afterInvalidJson,{model:secondary.id,result:{text:"Validated fallback"}});
+    const afterInvalidJson=await generate({},settings,provider(()=>fixture("invalid")));
+    assert.deepEqual(afterInvalidJson,{model:secondary.id,result:{summary:"Validated fallback",tasks:[]}});
     assert.deepEqual(calls.splice(0),[[primary.id,"json_schema"],[secondary.id,"json_object"]]);
 
-    const afterRateLimit=await generate("briefing",{},settings,provider(()=>new Response("",{status:429})));
+    const afterRateLimit=await generate({},settings,provider(()=>new Response("",{status:429})));
     assert.equal(afterRateLimit.model,secondary.id);
     assert.deepEqual(calls.splice(0).map(([model])=>model),[primary.id,secondary.id]);
 
-    const afterUnavailable=await generate("briefing",{},settings,provider(()=>fixture("unused"),[secondary]));
+    const afterUnavailable=await generate({},settings,provider(()=>fixture("unused"),[secondary]));
     assert.equal(afterUnavailable.model,secondary.id);
     assert.deepEqual(calls.splice(0).map(([model])=>model),[secondary.id]);
 
-    await assert.rejects(generate("briefing",{},settings,provider(()=>new Response("",{status:401}))),/rejected the API key/);
+    await assert.rejects(generate({},settings,provider(()=>new Response("",{status:401}))),/rejected the API key/);
     assert.deepEqual(calls.map(([model])=>model),[primary.id]);
   }finally{
     if(prior.key===undefined)delete process.env.OPENROUTER_API_KEY;
@@ -258,41 +251,39 @@ test("configured model fallback validates output and never masks a credential er
   }
 });
 
-test("extraction keeps CSV cells and rejects misleading file type",async()=>{
-  const doc=await extractDocument(new File(['Owner,Task,Date\n"Naledi, Lead",Review,2026-12-23'],"capture.csv"));
-  assert.match(doc.content,/2\tNaledi, Lead\tReview\t2026-12-23/);
-  await assert.rejects(validateFile(new File(["not audio"],"clip.wav"),"audio"),/do not match/);
-  await assert.rejects(validateFile(new File(["not a document"],"clip.pdf"),"document"),/does not contain a PDF/);
-  assert.equal((await extractDocument(new File(["# Capture\nDetails"],"capture.md"))).content,"# Capture\nDetails");
-});
 
-test("PDF, Word and Excel previews preserve readable content and blank spreadsheet cells",async()=>{
-  const fixtureFile=async name=>new File([await readFile(new URL("./fixtures/"+name,import.meta.url))],name);
-  assert.match((await extractDocument(await fixtureFile("text.pdf"))).content,/Ari to review the schedule/);
-  await assert.rejects(extractDocument(await fixtureFile("no-text.pdf")),/no readable text/);
-  assert.match((await extractDocument(await fixtureFile("handover.docx"))).content,/Ari to confirm the schedule/);
-  const result=await extractDocument(await fixtureFile("structured.xlsx"));
-  assert.match(result.content,/Sheet: Launch plan/);
-  assert.match(result.content,/2\tNaledi\t\tReview copy/);
-});
-
-test("transcription verifies the dedicated speech-to-text catalogue and validates the response",async()=>{
-  const before=process.env.OPENROUTER_API_KEY;
-  process.env.OPENROUTER_API_KEY="fixture-key";
-  const audio=new File(["RIFF0000WAVEexample"],"recording.wav");
-  const model="fixture/transcription";
+test("note extraction trusts only quoted owners and deadlines and survives backup restoration",async()=>{
+  const excerpt="Ari will send mockups by 2027-01-25.";
+  const missing="Update the examples.";
+  const content=excerpt+" "+missing;
+  const note=await db.tx(tx=>saveRecord(tx,"notes",null,{ title:"Handover transcript",kind:"note",content,original:content }));
+  const context=await db.tx(tx=>noteContext(tx,note.id));
+  const output=await analyseNote(context,async input=>{
+    assert.equal(input.note.content,content);
+    assert.equal(input.tasks,undefined);
+    const action={ description:"",priority:null };
+    return { model:"fixture/text:free",result:noteExtraction.parse({ summary:"Mockups and examples need follow-up.",tasks:[
+      { ...action,title:"Send mockups",owner:"Ari",due_date:"2027-01-25",deadline_excerpt:"by 2027-01-25",excerpt },
+      { ...action,title:"Update the examples",owner:"Casey",due_date:"2027-01-26",deadline_excerpt:"by 2027-01-26",excerpt:missing },
+      { ...action,title:"Invented action",owner:null,due_date:null,deadline_excerpt:null,excerpt:"Pay the invoice." },
+    ] }) };
+  });
+  await db.tx(tx=>persistReview(tx,context,output));
+  const review=await db.tx(tx=>reviewFor(tx,note.id));
+  assert.equal(review.suggestions.length,2);
+  assert.equal(review.linked.length,0);
+  const supported=review.suggestions.find(item=>item.proposal.title==="Send mockups").proposal;
+  assert.equal(supported.owner,"Ari");
+  assert.equal(supported.due_date,"2027-01-25");
+  const unsupported=review.suggestions.find(item=>item.proposal.title==="Update the examples").proposal;
+  assert.equal(unsupported.owner,"");
+  assert.equal(unsupported.due_date,null);
+  const data=await db.tx(exportBackup);
+  const copy=await createTestDatabase();
   try {
-    const value=await transcribe(audio,{...defaults,audio_model:model},async(url,request)=>{
-      if(url.endsWith("output_modalities=transcription"))return Response.json({data:[{id:model}]});
-      assert.ok(url.endsWith("/audio/transcriptions"));
-      const body=JSON.parse(request.body);
-      assert.equal(body.input_audio.format,"wav");
-      assert.equal(body.model,model);
-      return Response.json({text:"Edited source transcript"});
-    });
-    assert.equal(value,"Edited source transcript");
-    await assert.rejects(transcribe(audio,{...defaults,audio_model:"fixture/unsupported"},async()=>Response.json({data:[{id:model}]})),/not listed for transcription/);
-  }finally{if(before===undefined)delete process.env.OPENROUTER_API_KEY;else process.env.OPENROUTER_API_KEY=before;}
+    await copy.tx(tx=>restoreBackup(tx,data));
+    assert.equal((await copy.tx(tx=>reviewFor(tx,note.id))).suggestions.length,2);
+  } finally { await copy.close(); }
 });
 
 test("focus persistence, search, undo and structural backup restoration",async()=>{

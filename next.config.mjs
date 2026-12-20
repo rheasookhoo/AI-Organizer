@@ -5,7 +5,7 @@ const config = {
   devIndicators: false,
   distDir: process.env.ORGANISER_TEST_BUILD === "1" ? ".next-browser" : ".next",
   turbopack: { root: fileURLToPath(new URL(".", import.meta.url)) },
-  serverExternalPackages: ["@electric-sql/pglite", "pg", "pdf-parse", "mammoth", "read-excel-file", "yauzl"],
+  serverExternalPackages: ["@electric-sql/pglite", "pg"],
   outputFileTracingIncludes: { "/api/**/*": ["./supabase/**/*"] },
   outputFileTracingExcludes: { "/*": ["./.organiser/**/*", "./.env.local"] },
   async headers() {
@@ -15,7 +15,7 @@ const config = {
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "X-Frame-Options", value: "DENY" },
         { key: "Referrer-Policy", value: "no-referrer" },
-        { key: "Permissions-Policy", value: "microphone=(self), camera=(), geolocation=()" }
+        { key: "Permissions-Policy", value: "microphone=(), camera=(), geolocation=()" }
       ]
     }];
   }

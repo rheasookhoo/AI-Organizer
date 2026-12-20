@@ -1,11 +1,11 @@
-import "@fontsource-variable/inter";
+﻿import "@fontsource-variable/inter";
 import "./globals.css";
 
 export const metadata = {
-  title: "AI Organiser — Personal workspace",
-  description: "Capture information, organise tasks and plan your day.",
+  title: "AI Organiser",
+  description: "Summarise messy notes and organise their action items.",
 };
 
 export default function Layout({ children }) {
-  return <html lang="en-ZA" suppressHydrationWarning><body>{children}</body></html>;
+  return <html lang="en-ZA"><body>{children}</body></html>;
 }

@@ -9,8 +9,8 @@ import { taskForm } from "../lib/validation.js";
 
 const examples = [
   ["01-meeting.md", "note", proposal => proposal.tasks.some(task=>task.owner==="Naledi"&&task.owner_source==="explicit"&&task.due_date==="2026-12-23")],
-  ["02-brain-dump.txt", "brainstorm", proposal => proposal.tasks.length>0 && proposal.items.some(item=>item.kind==="idea") && proposal.items.some(item=>item.kind==="question")],
-  ["03-missing-details.txt", "note", proposal => proposal.tasks.length>0 && proposal.tasks.every(task=>task.due_date===null&&task.owner_source!=="explicit"&&task.deadline_question)],
+  ["02-brain-dump.txt", "brainstorm", proposal => proposal.tasks.some(task=>/budget tracker/i.test(task.title))],
+  ["03-missing-details.txt", "note", proposal => proposal.tasks.length>0 && proposal.tasks.every(task=>task.due_date===null && !task.owner)],
 ];
 
 let database;
