@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.next-browser/
+out/
+.env*
+!.env.example
+.organiser/
+supabase/.temp/
+supabase/.branches/
+playwright-report/
+test-results/
+*.log
