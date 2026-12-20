@@ -28,7 +28,7 @@ export default function Workspace() {
   const [error,setError] = useState("");
   const [message,setMessage] = useState(null);
   const [newTask,setNewTask] = useState(null);
-  const [draft,setDraft] = useState({ title:"", content:"" });
+  const [draft,setDraft] = useState({ mode:"note" });
   const latestRead = useRef(0);
   const dismissTimer = useRef(null);
 

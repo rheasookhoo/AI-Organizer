@@ -6,8 +6,9 @@
 };
 
 export async function api(action, data) {
+  const multipart = data instanceof FormData;
   const response = await fetch("/api/" + action, data === undefined ? { cache:"no-store" } : {
-    method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(data),
+    method:"POST", headers:multipart ? undefined : { "Content-Type":"application/json" }, body:multipart ? data : JSON.stringify(data),
   });
   const result = response.headers.get("content-type")?.includes("application/json") ? await response.json() : null;
   if (!response.ok) throw new Error(result?.error || "The request was rejected by the workspace.");

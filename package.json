@@ -22,11 +22,16 @@
     "@tailwindcss/postcss": "4.3.5",
     "lucide-react": "1.94.0",
     "luxon": "3.7.2",
+    "mammoth": "1.13.1",
     "next": "16.5.3",
+    "papaparse": "5.7.2",
+    "pdf-parse": "2.4.5",
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "read-excel-file": "9.3.30",
     "tailwindcss": "4.3.5",
+    "yauzl": "3.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

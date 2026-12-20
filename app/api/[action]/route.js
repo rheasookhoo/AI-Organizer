@@ -1,10 +1,11 @@
 ﻿import { z } from "zod";
+import { noteTextLimit, uploadLimit } from "@/lib/capture";
 import { AppError, db, find } from "@/lib/server/db";
 import { applyReview, analyseNote, noteContext, persistReview, reviewFor, search } from "@/lib/server/workflows";
 import { getOrganiser, preferences, removeRecord, saveRecord, saveTask } from "@/lib/server/store";
 import { approvalForm, id, noteForm, taskForm, timestamp } from "@/lib/validation";
-import { getOriginal, removeOriginal } from "@/lib/server/files";
-import { verifyAi } from "@/lib/server/ai";
+import { extractDocument, getOriginal, removeOriginal, storeOriginal, validateFile } from "@/lib/server/files";
+import { transcribe, verifyAi } from "@/lib/server/ai";
 import { exportBackup, restoreBackup } from "@/lib/server/backup";
 import { accessResponse } from "@/lib/server/access";
 
@@ -15,6 +16,7 @@ const json = (data, status = 200) => Response.json(data, { headers, status });
 const notFound = () => json({ error: "Unknown endpoint." }, 404);
 const readActions = new Set(["workspace","search","note","backup","download"]);
 const writeActions = new Set(["note","task","delete","process","review","verify-ai","restore"]);
+const uploadActions = new Set(["extract","transcribe","upload-note"]);
 
 function fail(error) {
   if (error instanceof AppError) return json({ error: error.message }, error.status);
@@ -29,9 +31,12 @@ function fail(error) {
   return json({ error: "The operation could not finish. Please retry." }, 500);
 }
 
-async function body(request, max) {
+async function body(request, max, multipart = false) {
   if (Number(request.headers.get("content-length")) > max || !request.body) throw new AppError("Request is empty or exceeds the allowed size.", 413);
-  if (!request.headers.get("content-type")?.startsWith("application/json")) throw new AppError("This request has an unsupported content type.", 415);
+  const contentType = request.headers.get("content-type");
+  if (!contentType?.startsWith(multipart ? "multipart/form-data;" : "application/json")) {
+    throw new AppError("This request has an unsupported content type.", 415);
+  }
   const reader = request.body.getReader();
   const parts = [];
   let size = 0;
@@ -42,7 +47,10 @@ async function body(request, max) {
     if (size > max) { await reader.cancel(); throw new AppError("The request exceeds the size limit.", 413); }
     parts.push(value);
   }
-  try { return JSON.parse(Buffer.concat(parts).toString("utf8")); }
+  try {
+    const buffer = Buffer.concat(parts);
+    return multipart ? await new Response(buffer,{ headers:{ "Content-Type":contentType } }).formData() : JSON.parse(buffer.toString("utf8"));
+  }
   catch { throw new AppError("The request could not be read."); }
 }
 
@@ -74,12 +82,41 @@ export async function GET(request, { params }) {
   } catch (error) { return fail(error); }
 }
 
+async function upload(request, action) {
+  const form = await body(request, uploadLimit + 425_000, true);
+  if (action === "extract") return extractDocument(await validateFile(form.get("file"),"document"));
+  if (action === "transcribe") {
+    const file = await validateFile(form.get("file"),"audio");
+    const database = await db();
+    const content = await transcribe(file,await database.tx(preferences));
+    return { content:content.slice(0,noteTextLimit),truncated:content.length > noteTextLimit };
+  }
+
+  let data;
+  try { data = JSON.parse(form.get("data")); }
+  catch { throw new AppError("The note could not be read."); }
+  const fields = noteForm.parse(data);
+  const kind = z.enum(["audio","document"]).parse(fields.kind);
+  if (fields.content.length > noteTextLimit) throw new AppError("Keep the text to 32,000 characters.", 413);
+  const original = z.string().trim().min(1).max(noteTextLimit).parse(form.get("original"));
+  const file = await validateFile(form.get("file"),kind);
+  const database = await db();
+  const attachment = await storeOriginal(file);
+  try {
+    return await database.tx(tx => saveRecord(tx,"notes",null,{ ...fields,original,attachment }),true);
+  } catch (error) {
+    await removeOriginal(attachment.key).catch(() => console.error("Could not clean up a failed attachment upload"));
+    throw error;
+  }
+}
+
 export async function POST(request, { params }) {
   const denied = accessResponse(request);
   if (denied) return denied;
   const { action } = await params;
-  if (!writeActions.has(action)) return notFound();
   try {
+    if (uploadActions.has(action)) return json(await upload(request,action));
+    if (!writeActions.has(action)) return notFound();
     const database = await db();
     const write = fn => database.tx(fn, true);
     const raw = await body(request, action === "restore" ? 20 * 1024 * 1024 : 500000);

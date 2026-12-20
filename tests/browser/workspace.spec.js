@@ -82,3 +82,59 @@ test("protected routes enforce origin and retired features are removed",async({r
   expect((await request.get("/api/plan")).status()).toBe(404);
   expect((await request.get("/api/thread")).status()).toBe(404);
 });
+
+test("a document becomes an editable note with its original file",async({page})=>{
+  await page.goto("/");
+  await page.getByRole("button",{name:"Upload file",exact:true}).click();
+  await page.getByLabel("Choose a document").setInputFiles("tests/fixtures/handover.docx");
+  await page.getByRole("button",{name:"Extract text",exact:true}).click();
+  const preview=page.getByLabel("Extracted text",{exact:true});
+  await expect(preview).toHaveValue(/confirm the schedule/i);
+  await preview.fill("Ari will confirm the new handover schedule.");
+  await page.getByRole("button",{name:"Save note",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"handover",exact:true})).toBeVisible();
+  await expect(page.getByText("Ari will confirm the new handover schedule.",{exact:true})).toBeVisible();
+  const download=page.waitForEvent("download");
+  await page.getByRole("link",{name:"Download handover.docx"}).click();
+  expect((await download).suggestedFilename()).toBe("handover.docx");
+});
+
+test("recorded audio can be transcribed, edited, and saved",async({page})=>{
+  await page.addInitScript(()=>{
+    navigator.mediaDevices.getUserMedia=async ()=>{
+      const context=new AudioContext();
+      const output=context.createMediaStreamDestination();
+      const oscillator=context.createOscillator();
+      oscillator.connect(output);
+      oscillator.start();
+      await context.resume();
+      return output.stream;
+    };
+  });
+  await page.route("**/api/workspace",async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{ ...await response.json(),ai:true }});
+  });
+  await page.route("**/api/transcribe",async route=>{
+    const request=route.request();
+    expect(request.method()).toBe("POST");
+    expect(request.headers()["content-type"]).toMatch(/^multipart\/form-data/);
+    expect(request.postDataBuffer().includes(Buffer.from('filename="Voice note.'))).toBeTruthy();
+    await route.fulfill({json:{content:"Maya will send the handover checklist."}});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Voice note",exact:true}).click();
+  await expect(page.getByLabel("Upload audio")).toBeVisible();
+  await page.getByRole("button",{name:"Record",exact:true}).click();
+  await expect(page.getByText("Recording",{exact:true})).toBeVisible();
+  await expect(page.getByText(/^0:0[1-9] \/ 5:00$/)).toBeVisible();
+  await page.getByRole("button",{name:"Stop",exact:true}).click();
+  await page.getByRole("button",{name:"Transcribe audio",exact:true}).click();
+  const transcript=page.getByLabel("Transcript",{exact:true});
+  await expect(transcript).toHaveValue("Maya will send the handover checklist.");
+  await transcript.fill("Maya will send the revised handover checklist.");
+  await page.getByRole("button",{name:"Save note",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Voice note",exact:true})).toBeVisible();
+  await expect(page.getByText("Maya will send the revised handover checklist.",{exact:true})).toBeVisible();
+  await expect(page.getByRole("link",{name:/Download Voice note\./})).toBeVisible();
+});

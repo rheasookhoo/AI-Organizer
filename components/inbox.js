@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronRight, FileText, ListTodo, Plus, Search, Sparkles } from "lucide-react";
 import { api } from "./client.js";
+import { Composer } from "./capture.js";
 import { ActionFields, cleanTask } from "./tasks.js";
 import { Badge, Button, Empty, Field, Modal, PageHead } from "./ui.js";
 import { dateLabel } from "@/lib/domain";
@@ -11,7 +12,7 @@ const stateLabel = { captured:"Unanalysed", review:"Review ready", processed:"Sa
 
 export function Notes({ data, noteId, draft, setDraft, act, navigate, nav, addAction, notify }) {
   return <>
-    <PageHead title="Notes" description="Paste a note, get a short summary, and keep track of what needs doing.">
+    <PageHead title="Notes" description="Turn meeting notes, documents, and voice recordings into clear next steps.">
       {noteId && <Button variant="primary" onClick={() => navigate("notes")}><Plus size={17}/> New note</Button>}
     </PageHead>
     <div className="notes-layout">
@@ -23,47 +24,6 @@ export function Notes({ data, noteId, draft, setDraft, act, navigate, nav, addAc
       <NoteList data={data} noteId={noteId} nav={nav}/>
     </div>
   </>;
-}
-
-function Composer({ draft, setDraft, canAnalyse, act, navigate }) {
-  const [busy,setBusy] = useState("");
-  const change = (field,value) => setDraft(previous => ({ ...previous,[field]:value }));
-  async function submit(event) {
-    event.preventDefault();
-    if (!draft.content.trim() || busy) return;
-    const analyse = canAnalyse && event.nativeEvent.submitter?.value !== "save";
-    const firstLine = draft.content.trim().split(/\r?\n/,1)[0].replace(/^\s*#+\s*/,"");
-    const title = draft.title.trim() || firstLine.slice(0,72) || "Untitled note";
-    setBusy(analyse ? "analyse" : "save");
-    try {
-      const note = await act("note",{ data:{ title,kind:"note",content:draft.content } },analyse ? undefined : "Note saved");
-      setDraft({ title:"",content:"" });
-      if (analyse) await act("process",{ id:note.id }).catch(() => {});
-      navigate("notes",{ id:note.id });
-    } catch {} finally { setBusy(""); }
-  }
-
-  return <section className="panel composer" aria-labelledby="compose-heading">
-    <div className="panel-heading">
-      <span className="section-icon"><FileText size={21}/></span>
-      <div><h2 id="compose-heading">New note</h2><p>Meeting notes, voice-note transcripts, or messy text.</p></div>
-    </div>
-    <form className="form-stack panel-body" onSubmit={submit}>
-      <Field label="Title (optional)"><input maxLength={180} placeholder="e.g. Monday project check-in" value={draft.title}
-        onChange={event => change("title",event.target.value)} disabled={Boolean(busy)}/></Field>
-      <Field label="Note text"><textarea required rows={12} maxLength={32000} placeholder="Paste your notes here…" value={draft.content}
-        onChange={event => change("content",event.target.value)} disabled={Boolean(busy)}/></Field>
-      <div className="compose-end">
-        <small>{draft.content.length ? draft.content.length.toLocaleString() + " / 32,000" : "Owners and deadlines come from the note."}</small>
-        <div className="form-actions">
-          <Button type="submit" value="save" disabled={Boolean(busy) || !draft.content.trim()} busy={busy === "save"}>Save note</Button>
-          <Button type="submit" value="analyse" variant="primary" busy={busy === "analyse"}
-            disabled={!canAnalyse || Boolean(busy) || !draft.content.trim()}><Sparkles size={16}/>{busy === "analyse" ? "Analysing…" : "Analyse note"}</Button>
-        </div>
-      </div>
-      {!canAnalyse && <p className="notice">AI is unavailable. You can still save notes and add action items.</p>}
-    </form>
-  </section>;
 }
 
 function NoteList({ data, noteId, nav }) {
@@ -95,7 +55,8 @@ function NoteList({ data, noteId, nav }) {
       : <ul className="note-links">{visible.map(note => <li key={note.id}><a {...nav("notes",{ id:note.id })}
           aria-current={note.id === noteId ? "true" : undefined}>
           <FileText size={17}/><span><strong>{note.title}</strong>
-          <small>{dateLabel(note.created_at,data.settings)} · {stateLabel[note.state]}</small></span><ChevronRight size={16}/>
+          <small>{dateLabel(note.created_at,data.settings)} · {stateLabel[note.state]}</small>
+          {note.summary && <span className="note-snippet">{note.summary}</span>}</span><ChevronRight size={16}/>
         </a></li>)}</ul>}
   </aside>;
 }
@@ -155,7 +116,7 @@ function NoteDetail({ id, data, act, nav, navigate, addAction, notify }) {
           : <p className="muted">{note.state === "processed" ? "No action items were saved from this note." : "No linked action items yet."}</p>}
       </section>}
       <details className="details" open={note.state === "captured" || undefined}>
-        <summary>Original note</summary>
+        <summary>{note.kind === "audio" ? "Original transcript" : "Original note"}</summary>
         <div className="details-body"><pre>{note.original}</pre>
           {note.content !== note.original && <><h3>Text used for analysis</h3><pre>{note.content}</pre></>}
           {note.attachment && <a className="plain-link" href={"/api/download?id=" + id}>Download {note.attachment.name}</a>}
