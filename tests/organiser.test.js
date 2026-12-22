@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { createTestDatabase, find, one, rows } from "../lib/server/db.js";
-import { approvePlan, audit, dismissReminder, getOrganiser, openWorkspace, recur, saveFocus, saveRecord, saveTask, taskFrom, tasksFrom, undo } from "../lib/server/store.js";
+import { approvePlan, audit, dismissReminder, getOrganiser, openWorkspace, recur, reserveAnonymousAi, saveFocus, saveRecord, saveTask, taskFrom, tasksFrom, undo } from "../lib/server/store.js";
 import { analyseNote, applyReview, noteContext, persistReview, reviewFor, search, similarity } from "../lib/server/workflows.js";
 import { generate, parseModelContent } from "../lib/server/ai.js";
 import { chatContext, chatThread, respondToQuestion, saveChatTurn } from "../lib/server/notes-chat.js";
@@ -25,6 +25,26 @@ const action=(title,extra={})=>({
   duplicate_id:null,match:"new",reason:"Follow up from captured note",...extra,
 });
 const response=(summary,tasks,other={})=>noteResult.parse({summary,tasks,decisions:[],items:[],tags:["test"],...other});
+
+test("browser workspaces isolate existing records, new notes, and related actions",async()=>{
+  const first="0".repeat(64), second="1".repeat(64);
+  const a=fn=>db.tx(fn,true,first);
+  const b=fn=>db.tx(fn,true,second);
+  assert.equal((await a(getOrganiser)).notes.length,0);
+  const note=await a(tx=>saveRecord(tx,"notes",null,{ title:"Browser-only note",kind:"note",original:"My text",content:"My text" }));
+  const task=await b(tx=>make(tx,"Other browser's action"));
+  assert.deepEqual((await a(getOrganiser)).notes.map(item=>item.id),[note.id]);
+  assert.equal((await b(getOrganiser)).notes.length,0);
+  assert.equal((await a(getOrganiser)).tasks.length,0);
+  assert.ok(!(await db.tx(getOrganiser)).notes.some(item=>item.id===note.id));
+  await assert.rejects(b(tx=>tx.query("insert into note_task_links (task_id,note_id) values ($1,$2)",[task.id,note.id])),{ code:"23503" });
+  const backup=await a(exportBackup);
+  assert.equal(backup.data.notes.length,1);
+  assert.equal(Object.hasOwn(backup.data.notes[0],"workspace_key"),false);
+  for(let i=0;i<15;i++)await a(tx=>reserveAnonymousAi(tx,first));
+  await assert.rejects(a(tx=>reserveAnonymousAi(tx,first)),{status:429});
+  await b(tx=>reserveAnonymousAi(tx,second));
+});
 
 async function fixture(name, result) {
   const content=await readFile(new URL("../samples/"+name,import.meta.url),"utf8");

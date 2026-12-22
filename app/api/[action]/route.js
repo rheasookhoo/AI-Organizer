@@ -2,19 +2,20 @@
 import { noteTextLimit, uploadLimit } from "@/lib/capture";
 import { AppError, db, find } from "@/lib/server/db";
 import { applyReview, analyseNote, noteContext, persistReview, reviewFor, search } from "@/lib/server/workflows";
-import { dismissReminder, getOrganiser, preferences, removeRecord, saveRecord, saveTask } from "@/lib/server/store";
+import { dismissReminder, getOrganiser, preferences, removeRecord, reserveAnonymousAi, saveRecord, saveTask } from "@/lib/server/store";
 import { approvalForm, id, noteForm, taskForm, timestamp } from "@/lib/validation";
 import { extractDocument, getOriginal, removeOriginal, storeOriginal, validateFile } from "@/lib/server/files";
 import { transcribe, verifyAi } from "@/lib/server/ai";
 import { exportBackup, restoreBackup } from "@/lib/server/backup";
-import { accessResponse } from "@/lib/server/access";
+import { accessResponse, browserWorkspace } from "@/lib/server/access";
 import { chatContext, chatThread, respondToQuestion, saveChatTurn } from "@/lib/server/notes-chat";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 const headers = { "Cache-Control": "no-store" };
-const json = (data, status = 200) => Response.json(data, { headers, status });
+const json = (data, status = 200, cookie) => Response.json(data, { headers:cookie ? { ...headers,"Set-Cookie":cookie } : headers, status });
 const notFound = () => json({ error: "Unknown endpoint." }, 404);
+const noWorkspace = () => json({ error:"Open the workspace before continuing." },409);
 const readActions = new Set(["workspace","search","note","backup","download","notes-chat"]);
 const writeActions = new Set(["note","task","delete","process","review","verify-ai","restore","notes-chat","dismiss-reminder"]);
 const uploadActions = new Set(["extract","transcribe","upload-note"]);
@@ -60,12 +61,14 @@ export async function GET(request, { params }) {
   if (denied) return denied;
   const { action } = await params;
   if (!readActions.has(action)) return notFound();
+  const workspace = browserWorkspace(request,action === "workspace");
+  if (!workspace) return noWorkspace();
   try {
     const query = new URL(request.url).searchParams;
-    const database = await db();
+    const database = await db(workspace.key);
     if (action === "workspace") {
       const data = await database.tx(getOrganiser);
-      return json({ ...data, database:database.mode, ai:Boolean(process.env.OPENROUTER_API_KEY?.trim()) });
+      return json({ ...data, database:database.mode, ai:Boolean(process.env.OPENROUTER_API_KEY?.trim()) },200,workspace.cookie);
     }
     if (action === "search") {
       const term = z.string().trim().max(200).parse(query.get("q") || "");
@@ -84,12 +87,19 @@ export async function GET(request, { params }) {
   } catch (error) { return fail(error); }
 }
 
-async function upload(request, action) {
+async function useAnonymousAi(database, workspace) {
+  if (workspace && process.env.OPENROUTER_API_KEY?.trim()) {
+    await database.tx(tx => reserveAnonymousAi(tx,workspace),true);
+  }
+}
+
+async function upload(request, action, workspace) {
   const form = await body(request, uploadLimit + 425_000, true);
   if (action === "extract") return extractDocument(await validateFile(form.get("file"),"document"));
   if (action === "transcribe") {
     const file = await validateFile(form.get("file"),"audio");
-    const database = await db();
+    const database = await db(workspace);
+    await useAnonymousAi(database,workspace);
     const content = await transcribe(file,await database.tx(preferences));
     return { content:content.slice(0,noteTextLimit),truncated:content.length > noteTextLimit };
   }
@@ -102,7 +112,7 @@ async function upload(request, action) {
   if (fields.content.length > noteTextLimit) throw new AppError("Keep the text to 32,000 characters.", 413);
   const original = z.string().trim().min(1).max(noteTextLimit).parse(form.get("original"));
   const file = await validateFile(form.get("file"),kind);
-  const database = await db();
+  const database = await db(workspace);
   const attachment = await storeOriginal(file);
   try {
     return await database.tx(tx => saveRecord(tx,"notes",null,{ ...fields,original,attachment }),true);
@@ -116,10 +126,13 @@ export async function POST(request, { params }) {
   const denied = accessResponse(request);
   if (denied) return denied;
   const { action } = await params;
+  const workspace = browserWorkspace(request);
+  if (!workspace) return noWorkspace();
   try {
-    if (uploadActions.has(action)) return json(await upload(request,action));
+    if (workspace.key && ["restore","verify-ai"].includes(action)) return notFound();
+    if (uploadActions.has(action)) return json(await upload(request,action,workspace.key));
     if (!writeActions.has(action)) return notFound();
-    const database = await db();
+    const database = await db(workspace.key);
     const write = fn => database.tx(fn, true);
     const limit = action === "restore" ? 20 * 1024 * 1024 : action === "notes-chat" ? 16000 : 500000;
     const raw = await body(request, limit);
@@ -130,6 +143,7 @@ export async function POST(request, { params }) {
     if (action === "notes-chat") {
       const input = z.strictObject({ id:id.optional(), question:z.string().trim().min(1).max(2000) }).parse(raw);
       const context = await database.tx(tx => chatContext(tx,input.id,input.question));
+      if (context.notes.length) await useAnonymousAi(database,workspace.key);
       const response = await respondToQuestion(context);
       return json(await write(tx => saveChatTurn(tx,context,response)));
     }
@@ -156,6 +170,7 @@ export async function POST(request, { params }) {
       const { id:noteId } = z.object({ id }).parse(raw);
       const context = await database.tx(tx => noteContext(tx,noteId));
       if (context.note.state !== "captured") return json(await database.tx(tx => reviewFor(tx,noteId)));
+      await useAnonymousAi(database,workspace.key);
       const output = await analyseNote(context);
       return json(await write(async tx => { await persistReview(tx,context,output); return reviewFor(tx,noteId); }));
     }
