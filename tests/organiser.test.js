@@ -26,8 +26,8 @@ const action=(title,extra={})=>({
 });
 const response=(summary,tasks,other={})=>noteResult.parse({summary,tasks,decisions:[],items:[],tags:["test"],...other});
 
-test("browser workspaces isolate existing records, new notes, and related actions",async()=>{
-  const first="0".repeat(64), second="1".repeat(64);
+test("the shared demo workspace stays separate from existing records",async()=>{
+  const first="public-demo", second="1".repeat(64);
   const a=fn=>db.tx(fn,true,first);
   const b=fn=>db.tx(fn,true,second);
   assert.equal((await a(getOrganiser)).notes.length,0);
@@ -41,9 +41,9 @@ test("browser workspaces isolate existing records, new notes, and related action
   const backup=await a(exportBackup);
   assert.equal(backup.data.notes.length,1);
   assert.equal(Object.hasOwn(backup.data.notes[0],"workspace_key"),false);
-  for(let i=0;i<15;i++)await a(tx=>reserveAnonymousAi(tx,first));
-  await assert.rejects(a(tx=>reserveAnonymousAi(tx,first)),{status:429});
-  await b(tx=>reserveAnonymousAi(tx,second));
+  await a(tx=>tx.query("insert into anonymous_ai_usage (scope,day,requests) values ('all',(now() at time zone 'UTC')::date,119)"));
+  await a(reserveAnonymousAi);
+  await assert.rejects(b(reserveAnonymousAi),{status:429});
 });
 
 async function fixture(name, result) {

@@ -126,6 +126,7 @@ export default function Workspace() {
     <header className="workspace-sidebar">
       <div className="workspace-identity">
         <a className="brand" {...nav("notes")}><span className="brand-mark"><Layers3 size={21}/></span>AI Organiser</a>
+        {data?.shared && <p className="workspace-owner">Shared demo. Anyone with the link can view and edit.</p>}
         {data?.attribution && <div className="workspace-owner"><UserRound size={14}/><span>{data.attribution.owner} · Workspace owner</span></div>}
       </div>
       <nav className="primary-nav" aria-label="Main navigation">

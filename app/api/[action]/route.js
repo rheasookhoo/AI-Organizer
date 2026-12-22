@@ -7,15 +7,14 @@ import { approvalForm, id, noteForm, taskForm, timestamp } from "@/lib/validatio
 import { extractDocument, getOriginal, removeOriginal, storeOriginal, validateFile } from "@/lib/server/files";
 import { transcribe, verifyAi } from "@/lib/server/ai";
 import { exportBackup, restoreBackup } from "@/lib/server/backup";
-import { accessResponse, browserWorkspace } from "@/lib/server/access";
+import { accessResponse, workspaceKey } from "@/lib/server/access";
 import { chatContext, chatThread, respondToQuestion, saveChatTurn } from "@/lib/server/notes-chat";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 const headers = { "Cache-Control": "no-store" };
-const json = (data, status = 200, cookie) => Response.json(data, { headers:cookie ? { ...headers,"Set-Cookie":cookie } : headers, status });
+const json = (data, status = 200) => Response.json(data, { headers, status });
 const notFound = () => json({ error: "Unknown endpoint." }, 404);
-const noWorkspace = () => json({ error:"Open the workspace before continuing." },409);
 const readActions = new Set(["workspace","search","note","backup","download","notes-chat"]);
 const writeActions = new Set(["note","task","delete","process","review","verify-ai","restore","notes-chat","dismiss-reminder"]);
 const uploadActions = new Set(["extract","transcribe","upload-note"]);
@@ -61,14 +60,14 @@ export async function GET(request, { params }) {
   if (denied) return denied;
   const { action } = await params;
   if (!readActions.has(action)) return notFound();
-  const workspace = browserWorkspace(request,action === "workspace");
-  if (!workspace) return noWorkspace();
+  const workspace = workspaceKey();
   try {
     const query = new URL(request.url).searchParams;
-    const database = await db(workspace.key);
+    const database = await db(workspace);
     if (action === "workspace") {
       const data = await database.tx(getOrganiser);
-      return json({ ...data, database:database.mode, ai:Boolean(process.env.OPENROUTER_API_KEY?.trim()) },200,workspace.cookie);
+      return json({ ...data, attribution:workspace ? undefined : data.attribution, shared:Boolean(workspace),
+        database:database.mode, ai:Boolean(process.env.OPENROUTER_API_KEY?.trim()) });
     }
     if (action === "search") {
       const term = z.string().trim().max(200).parse(query.get("q") || "");
@@ -89,7 +88,7 @@ export async function GET(request, { params }) {
 
 async function useAnonymousAi(database, workspace) {
   if (workspace && process.env.OPENROUTER_API_KEY?.trim()) {
-    await database.tx(tx => reserveAnonymousAi(tx,workspace),true);
+    await database.tx(reserveAnonymousAi,true);
   }
 }
 
@@ -126,13 +125,12 @@ export async function POST(request, { params }) {
   const denied = accessResponse(request);
   if (denied) return denied;
   const { action } = await params;
-  const workspace = browserWorkspace(request);
-  if (!workspace) return noWorkspace();
+  const workspace = workspaceKey();
   try {
-    if (workspace.key && ["restore","verify-ai"].includes(action)) return notFound();
-    if (uploadActions.has(action)) return json(await upload(request,action,workspace.key));
+    if (workspace && ["restore","verify-ai"].includes(action)) return notFound();
+    if (uploadActions.has(action)) return json(await upload(request,action,workspace));
     if (!writeActions.has(action)) return notFound();
-    const database = await db(workspace.key);
+    const database = await db(workspace);
     const write = fn => database.tx(fn, true);
     const limit = action === "restore" ? 20 * 1024 * 1024 : action === "notes-chat" ? 16000 : 500000;
     const raw = await body(request, limit);
@@ -143,7 +141,7 @@ export async function POST(request, { params }) {
     if (action === "notes-chat") {
       const input = z.strictObject({ id:id.optional(), question:z.string().trim().min(1).max(2000) }).parse(raw);
       const context = await database.tx(tx => chatContext(tx,input.id,input.question));
-      if (context.notes.length) await useAnonymousAi(database,workspace.key);
+      if (context.notes.length) await useAnonymousAi(database,workspace);
       const response = await respondToQuestion(context);
       return json(await write(tx => saveChatTurn(tx,context,response)));
     }
@@ -170,7 +168,7 @@ export async function POST(request, { params }) {
       const { id:noteId } = z.object({ id }).parse(raw);
       const context = await database.tx(tx => noteContext(tx,noteId));
       if (context.note.state !== "captured") return json(await database.tx(tx => reviewFor(tx,noteId)));
-      await useAnonymousAi(database,workspace.key);
+      await useAnonymousAi(database,workspace);
       const output = await analyseNote(context);
       return json(await write(async tx => { await persistReview(tx,context,output); return reviewFor(tx,noteId); }));
     }
