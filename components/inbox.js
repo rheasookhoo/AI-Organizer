@@ -1,18 +1,18 @@
 ﻿"use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, FileText, ListTodo, Plus, Search, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, AudioLines, Check, ChevronRight, FileText, FolderOpen, ListTodo, Plus, Search, Sparkles } from "lucide-react";
 import { api } from "./client.js";
 import { Composer } from "./capture.js";
 import { ActionFields, cleanTask } from "./tasks.js";
-import { Badge, Button, Empty, Field, Modal, PageHead } from "./ui.js";
+import { Badge, Button, Empty, Field, Modal, PageHead, RecordAttribution } from "./ui.js";
 import { dateLabel } from "@/lib/domain";
 
 const stateLabel = { captured:"Unanalysed", review:"Review ready", processed:"Saved" };
 
 export function Notes({ data, noteId, draft, setDraft, act, navigate, nav, addAction, notify }) {
   return <>
-    <PageHead title="Notes" description="Turn meeting notes, documents, and voice recordings into clear next steps.">
+    <PageHead title="Notes" description="Turn meeting notes, documents, and voice recordings into clear next steps." featured={!noteId}>
       {noteId && <Button variant="primary" onClick={() => navigate("notes")}><Plus size={17}/> New note</Button>}
     </PageHead>
     <div className="notes-layout">
@@ -45,19 +45,25 @@ function NoteList({ data, noteId, nav }) {
   const searching = term && result?.term !== term;
   const searchError = term && result?.term === term && result.error;
   const visible = term ? data.notes.filter(note => !searching && result?.ids?.has(note.id)) : data.notes;
-  return <aside className="panel note-list" aria-labelledby="notes-heading">
-    <div className="panel-heading"><h2 id="notes-heading">Saved notes</h2><small>{data.notes.length}</small></div>
+  return <aside id="saved-notes" className="panel note-list" aria-labelledby="notes-heading">
+    <div className="panel-heading"><span className="section-icon"><FolderOpen size={20}/></span><h2 id="notes-heading">Saved notes</h2><small>{data.notes.length}</small></div>
     {data.notes.length > 0 && <label className="search-input"><Search size={16}/><input aria-label="Search notes" placeholder="Search notes…" type="search"
       maxLength={200} value={query} onChange={event => setQuery(event.target.value)}/></label>}
     {searching ? <p className="list-message" role="status">Searching…</p>
       : searchError ? <p className="list-message" role="alert">{searchError}</p>
       : !visible.length ? <p className="list-message">{term ? "No notes match this search." : "Notes you save will appear here."}</p>
-      : <ul className="note-links">{visible.map(note => <li key={note.id}><a {...nav("notes",{ id:note.id })}
-          aria-current={note.id === noteId ? "true" : undefined}>
-          <FileText size={17}/><span><strong>{note.title}</strong>
-          <small>{dateLabel(note.created_at,data.settings)} · {stateLabel[note.state]}</small>
-          {note.summary && <span className="note-snippet">{note.summary}</span>}</span><ChevronRight size={16}/>
-        </a></li>)}</ul>}
+      : <ul className="note-links">{visible.map(note => {
+        const Icon = note.kind === "audio" ? AudioLines : FileText;
+        const preview = note.summary || note.preview;
+        return <li key={note.id}><a {...nav("notes",{ id:note.id })} aria-current={note.id === noteId ? "true" : undefined}>
+          <span className="note-kind"><Icon size={17}/></span>
+          <span className="note-list-text"><strong>{note.title}</strong>
+            <span className="note-list-meta"><small>{dateLabel(note.created_at,data.settings)}</small>
+              <span className="note-state" data-state={note.state}>{stateLabel[note.state]}</span></span>
+            {preview && <span className="note-snippet">{preview}</span>}
+          </span><ChevronRight size={15}/>
+        </a></li>;
+      })}</ul>}
   </aside>;
 }
 
@@ -97,12 +103,13 @@ function NoteDetail({ id, data, act, nav, navigate, addAction, notify }) {
     } catch {} finally { setBusy(false); }
   }
 
-  return <section className="panel note-detail">
+  return <section className="panel note-detail" aria-labelledby="note-detail-heading">
     <header className="panel-heading">
-      <div><small>{dateLabel(note.created_at,data.settings)}</small><h2>{note.title}</h2></div>
+      <div><small>{dateLabel(note.created_at,data.settings)}</small><h2 id="note-detail-heading">{note.title}</h2></div>
       <Badge>{stateLabel[note.state]}</Badge>
     </header>
     <div className="panel-body form-stack">
+      <RecordAttribution attribution={data.attribution}/>
       {note.state === "review" && run?.state === "pending"
         ? <Review key={run.id + ":" + detail.suggestions.map(item => item.state).join(",")} detail={detail} data={data} act={act} reload={reload}/>
         : note.summary && <section className="summary-box"><h3><Sparkles size={16}/> Summary</h3><p>{note.summary}</p></section>}
@@ -180,7 +187,8 @@ function Review({ detail, data, act, reload }) {
       const task = valueOf(item);
       if (!match) return { id:item.id,mode:"create",task };
       return { id:item.id,mode:"merge",existing_id:match.id,expected_at:match.updated_at,
-        task:cleanTask({ ...match,owner:match.owner || task.owner,due_date:match.due_date || task.due_date }) };
+        task:cleanTask({ ...match,owner:match.owner || task.owner,due_date:match.due_date || task.due_date,
+          category:match.category || task.category,project_id:match.project_id || task.project_id }) };
     });
     try {
       await act("review",{ id:note.id,selections,summary,saveSummary:true },chosen.size ? "Summary and action items saved" : "Summary saved");
@@ -209,7 +217,8 @@ function Review({ detail, data, act, reload }) {
                 return next;
               });
             }}/>
-            <span><strong>{action.title}</strong><small>{action.owner || "Unassigned"} · {action.due_date ? dateLabel(action.due_date,data.settings) : "No due date"}</small></span>
+            <span><strong>{action.title}</strong><small>{action.owner ? "Assigned to " + action.owner : "No assignee"} · {action.due_date ? dateLabel(action.due_date,data.settings) : "No due date"}</small>
+              {action.category && <small>{action.category}</small>}</span>
           </label>
           {match && <p className="match-note">Possible match with “{match.title}”.</p>}
           <details className="details suggestion-details">

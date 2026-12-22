@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { createTestDatabase, find, one, rows } from "../lib/server/db.js";
-import { approvePlan, audit, openWorkspace, recur, saveFocus, saveRecord, saveTask, taskFrom, tasksFrom, undo } from "../lib/server/store.js";
+import { approvePlan, audit, dismissReminder, getOrganiser, openWorkspace, recur, saveFocus, saveRecord, saveTask, taskFrom, tasksFrom, undo } from "../lib/server/store.js";
 import { analyseNote, applyReview, noteContext, persistReview, reviewFor, search, similarity } from "../lib/server/workflows.js";
 import { generate, parseModelContent } from "../lib/server/ai.js";
+import { chatContext, chatThread, respondToQuestion, saveChatTurn } from "../lib/server/notes-chat.js";
 import { exportBackup, restoreBackup } from "../lib/server/backup.js";
 import { noteExtraction, noteResult, taskForm } from "../lib/validation.js";
-import { defaults, nextOccurrence, priorityFor } from "../lib/domain.js";
-import { createPlan, overlaps } from "../lib/planner.js";
+import { defaults, nextOccurrence, priorityFor, weeklyRecap } from "../lib/domain.js";
+import { createPlan, dailyTodo, overlaps } from "../lib/planner.js";
+import { taskReminder } from "../lib/reminders.js";
 
 let db;
 before(async()=>{db=await createTestDatabase(true);});
@@ -174,6 +176,70 @@ test("planner respects capacity, commitments, working hours and dependencies",()
   assert.ok(priorityFor(tasks[0],tasks,day).score>=priorityFor(tasks[2],tasks,day).score);
 });
 
+test("daily to-do concentrates on deadlines and the highest-priority ready work",()=>{
+  const day="2027-01-04";
+  const task=(id,fields={})=>({id,title:id,status:"todo",...fields});
+  const plan=dailyTodo([
+    task("overdue",{due_date:"2027-01-03",status:"waiting"}),
+    task("due-low",{due_date:day,priority:"low"}),task("due-urgent",{due_date:day,priority:"urgent"}),
+    task("upcoming",{due_date:"2027-01-06",priority:"medium"}),task("undated",{priority:"high"}),
+    task("blocked",{priority:"urgent",dependencies:["overdue"]}),
+    task("completed",{status:"completed",due_date:day}),task("archived",{status:"archived",due_date:day}),
+  ],day);
+  assert.deepEqual(plan.overdue.map(item=>item.task.id),["overdue"]);
+  assert.deepEqual(plan.today.map(item=>item.task.id),["due-urgent","due-low"]);
+  assert.deepEqual(plan.next.map(item=>item.task.id),["undated","upcoming"]);
+});
+
+test("weekly recap uses local week boundaries and counts only open deadlines",()=>{
+  const day="2027-01-06";
+  const recap=weeklyRecap([
+    {title:"Prior week",status:"completed",completed_at:"2027-01-03T21:59:59Z"},
+    {title:"Start of week",status:"completed",completed_at:"2027-01-03T22:00:00Z",due_date:"2027-01-05"},
+    {title:"Archived after completion",status:"archived",completed_at:"2027-01-05T12:00:00Z"},
+    {title:"Next week",status:"completed",completed_at:"2027-01-10T22:00:00Z"},
+    {title:"Overdue",status:"waiting",due_date:"2027-01-05"},
+    {title:"Today",status:"todo",due_date:day},
+    {title:"Last upcoming day",status:"in_progress",due_date:"2027-01-12"},
+    {title:"Outside upcoming window",status:"todo",due_date:"2027-01-13"},
+    {title:"No deadline",status:"todo"},
+  ],day,defaults.timezone);
+  assert.equal(recap.start,"2027-01-04");
+  assert.equal(recap.end,"2027-01-10");
+  assert.equal(recap.outstanding,5);
+  assert.deepEqual(recap.completed.map(task=>task.title),["Archived after completion","Start of week"]);
+  assert.deepEqual(recap.overdue.map(task=>task.title),["Overdue"]);
+  assert.deepEqual(recap.upcoming.map(task=>task.title),["Today","Last upcoming day"]);
+});
+
+test("task reminders prefer deadlines and only renew a dismissed stage after a meaningful change",()=>{
+  const create=(fields={})=>({id:crypto.randomUUID(),title:"Prepare report",status:"todo",created_at:"2027-01-01T22:10:00Z",...fields});
+  const reminder=(task,day)=>taskReminder(task,day,defaults.timezone);
+  const stale=create();
+  assert.equal(reminder(stale,"2027-01-08"),null);
+  assert.equal(reminder(stale,"2027-01-09").kind,"stale");
+  assert.equal(reminder(stale,"2027-01-09").key,reminder(stale,"2027-01-15").key);
+  assert.notEqual(reminder(stale,"2027-01-09").key,reminder(stale,"2027-01-16").key);
+  const due=create({due_date:"2027-01-11"});
+  assert.equal(reminder(due,"2027-01-08").kind,"upcoming");
+  assert.equal(reminder(due,"2027-01-10").key,reminder(due,"2027-01-08").key);
+  assert.equal(reminder(due,"2027-01-11").kind,"today");
+  assert.equal(reminder(due,"2027-01-12").kind,"overdue");
+  assert.notEqual(reminder(due,"2027-01-12").key,reminder(due,"2027-01-19").key);
+  for (const status of ["completed","archived"]) assert.equal(reminder({...due,status},"2027-01-11"),null);
+});
+
+test("workspace filters dismissed reminders and remembers dismissal on subsequent reads",async()=>{
+  const {day}=await db.tx(getOrganiser);
+  const task=await db.tx(tx=>make(tx,"Expiring reminder fixture",{due_date:day}));
+  const reminder=(await db.tx(getOrganiser)).reminders.find(item=>item.taskId===task.id);
+  assert.equal(reminder.kind,"today");
+  await db.tx(tx=>dismissReminder(tx,task.id,reminder.key));
+  await db.tx(tx=>dismissReminder(tx,task.id,reminder.key));
+  assert.equal((await db.tx(getOrganiser)).reminders.some(item=>item.taskId===task.id),false);
+  await assert.rejects(db.tx(tx=>dismissReminder(tx,task.id,reminder.key+"/stale")),/reminder changed/);
+});
+
 test("rejected schedule approval saves no partial blocks and preserves deadline",async()=>{
   const day="2099-01-05";
   const task=await db.tx(tx=>make(tx,"Plan approval task",{due_date:day}));
@@ -261,9 +327,9 @@ test("note extraction trusts only quoted owners and deadlines and survives backu
   const output=await analyseNote(context,async input=>{
     assert.equal(input.note.content,content);
     assert.equal(input.tasks,undefined);
-    const action={ description:"",priority:null };
+    const action={ description:"",priority:null,category:null };
     return { model:"fixture/text:free",result:noteExtraction.parse({ summary:"Mockups and examples need follow-up.",tasks:[
-      { ...action,title:"Send mockups",owner:"Ari",due_date:"2027-01-25",deadline_excerpt:"by 2027-01-25",excerpt },
+      { ...action,title:"Send mockups",owner:"Ari",due_date:"2027-01-25",deadline_excerpt:"by 2027-01-25",excerpt,category:"Work" },
       { ...action,title:"Update the examples",owner:"Casey",due_date:"2027-01-26",deadline_excerpt:"by 2027-01-26",excerpt:missing },
       { ...action,title:"Invented action",owner:null,due_date:null,deadline_excerpt:null,excerpt:"Pay the invoice." },
     ] }) };
@@ -275,6 +341,7 @@ test("note extraction trusts only quoted owners and deadlines and survives backu
   const supported=review.suggestions.find(item=>item.proposal.title==="Send mockups").proposal;
   assert.equal(supported.owner,"Ari");
   assert.equal(supported.due_date,"2027-01-25");
+  assert.equal(supported.category,"Work");
   const unsupported=review.suggestions.find(item=>item.proposal.title==="Update the examples").proposal;
   assert.equal(unsupported.owner,"");
   assert.equal(unsupported.due_date,null);
@@ -284,6 +351,35 @@ test("note extraction trusts only quoted owners and deadlines and survives backu
     await copy.tx(tx=>restoreBackup(tx,data));
     assert.equal((await copy.tx(tx=>reviewFor(tx,note.id))).suggestions.length,2);
   } finally { await copy.close(); }
+});
+
+test("notes chat finds saved original text, persists follow-ups and checks citations",async()=>{
+  const excerpt="Sarah will send the hyacinth invoice on Friday.";
+  const note=await db.tx(tx=>saveRecord(tx,"notes",null,{
+    title:"Hyacinth meeting",kind:"document",content:"The group confirmed the handover date.",original:"Opening\n"+excerpt,
+  }));
+  const context=await db.tx(tx=>chatContext(tx,null,"What did Sarah say she would send me?"));
+  const answer=await respondToQuestion(context,async ({notes})=>{
+    assert.equal(notes[0].id,note.id);
+    assert.ok(notes[0].passages.some(passage=>passage.includes(excerpt)));
+    return {result:{answer:"Sarah will send the hyacinth invoice.",references:[
+      {note_id:note.id,excerpt:"Invented citation."},
+      {note_id:crypto.randomUUID(),excerpt},
+      {note_id:note.id,excerpt},
+    ]}};
+  });
+  assert.deepEqual(answer.references,[{id:note.id,view:"notes",title:note.title,excerpt}]);
+  const turn=await db.tx(tx=>saveChatTurn(tx,context,answer));
+  const thread=await db.tx(tx=>chatThread(tx,turn.id));
+  assert.deepEqual(thread.messages.map(message=>message.role),["user","assistant"]);
+  const followUp=await db.tx(tx=>chatContext(tx,turn.id,"When will she send it?"));
+  assert.equal(followUp.notes[0].id,note.id);
+  assert.equal(followUp.history.length,2);
+  assert.equal((await respondToQuestion(followUp,null)).references[0].excerpt,excerpt);
+  const next=await db.tx(tx=>chatContext(tx,turn.id,"What decisions were made during the last meeting?"));
+  assert.equal(next.notes[0].id,note.id);
+  await db.tx(tx=>saveChatTurn(tx,followUp,answer));
+  await assert.rejects(db.tx(tx=>saveChatTurn(tx,next,answer)),/conversation changed/);
 });
 
 test("focus persistence, search, undo and structural backup restoration",async()=>{

@@ -42,6 +42,14 @@ export function Badge({ children, tone = "neutral" }) {
   return <span className={"badge badge-" + tone}>{children}</span>;
 }
 
+export function RecordAttribution({ attribution }) {
+  if (!attribution) return null;
+  return <dl className="record-attribution" aria-label="Workspace record attribution">
+    <div><dt>Author</dt><dd>{attribution.author}</dd></div>
+    <div><dt>Owner</dt><dd>{attribution.owner}</dd></div>
+  </dl>;
+}
+
 export function Empty({ icon: Icon = Inbox, title, children, action }) {
   return <div className="empty">
     <span className="empty-icon"><Icon size={23} /></span>
@@ -49,8 +57,9 @@ export function Empty({ icon: Icon = Inbox, title, children, action }) {
   </div>;
 }
 
-export function PageHead({ title, description, children }) {
-  return <header className="page-head"><div><h1>{title}</h1>{description && <p>{description}</p>}</div>
+export function PageHead({ title, description, featured = false, children }) {
+  return <header className={featured ? "page-head page-head-featured" : "page-head"}>
+    <div><h1>{title}</h1>{description && <p>{description}</p>}</div>
     {children && <div className="page-actions">{children}</div>}
   </header>;
 }

@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, FileText, Mic, Sparkles, Square, Type, Upload, X } from "lucide-react";
+import { ArrowDown, AudioLines, FileText, Mic, Sparkles, Square, Type, Upload, X } from "lucide-react";
 import { audioExtensions, documentExtensions, noteTextLimit, uploadLimit } from "@/lib/capture";
 import { api } from "./client.js";
 import { Button, Field } from "./ui.js";
@@ -95,6 +95,7 @@ export function Composer({ draft, setDraft, canAnalyse, act, navigate }) {
   return <section className="panel composer" aria-labelledby="compose-heading">
     <div className="panel-heading">
       <span className="section-icon"><FileText size={21}/></span><h2 id="compose-heading">New note</h2>
+      <a className="mobile-notes-link" href="#saved-notes">Saved notes<ArrowDown size={14}/></a>
     </div>
     <div className="capture-tabs" role="group" aria-label="Note input method">
       {modes.map(({id,label,icon:Icon}) => <button key={id} type="button" aria-pressed={id === mode} disabled={disabled}
@@ -122,7 +123,7 @@ export function Composer({ draft, setDraft, canAnalyse, act, navigate }) {
         </Field>
         {truncated && <p className="notice">Only part of the text fits in this preview. The original file is kept with the saved note.</p>}
         <div className="compose-end">
-          <small>{content?.length ? content.length.toLocaleString() + " / 32,000" : "Owners and deadlines come from the note."}</small>
+          <small>{content?.length ? content.length.toLocaleString() + " / 32,000" : "Assignees and deadlines come from the note."}</small>
           <div className="form-actions">
             <Button type="submit" value="save" disabled={disabled || !content?.trim()} busy={busy === "save"}>Save note</Button>
             <Button type="submit" value="analyse" variant="primary" busy={busy === "analyse"}

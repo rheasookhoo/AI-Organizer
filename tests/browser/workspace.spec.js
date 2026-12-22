@@ -10,16 +10,26 @@ test("pasted transcript stays searchable and manual actions stay linked",async({
   await page.getByLabel("Note text",{exact:true}).fill(text);
   await page.getByRole("button",{name:"Save note",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Browser handover transcript"})).toBeVisible();
-  await expect(page.getByText(text,{exact:true})).toBeVisible();
+  const note=page.getByRole("region",{name:"Browser handover transcript"});
+  await expect(note.getByText(text,{exact:true})).toBeVisible();
+  await expect(note.getByText("Author",{exact:true})).toBeVisible();
+  await expect(note.getByText("Owner",{exact:true})).toBeVisible();
+  await expect(note.getByText("You",{exact:true})).toHaveCount(2);
+  await expect(page.getByText("You · Workspace owner",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Add action",exact:true}).click();
   const form=page.getByRole("dialog",{name:"Add an action item"});
   await form.getByLabel("Action",{exact:true}).fill("Check fictional brand files");
-  await form.getByLabel("Owner",{exact:true}).fill("Ari");
+  await form.getByLabel("Assignee",{exact:true}).fill("Ari");
   await form.getByRole("button",{name:"Save action"}).click();
   await page.getByRole("link",{name:"Check fictional brand files",exact:true}).click();
   const details=page.getByRole("dialog",{name:"Action details"});
+  await expect(details.getByText("You",{exact:true})).toHaveCount(2);
+  await expect(details.getByLabel("Assignee",{exact:true})).toHaveValue("Ari");
   await expect(details.getByRole("link",{name:"Browser handover transcript"})).toBeVisible();
   await details.getByRole("button",{name:"Close",exact:true}).click();
+  const action=page.getByRole("listitem").filter({has:page.getByRole("link",{name:"Check fictional brand files",exact:true})});
+  await expect(action.getByText("Owner · You",{exact:true})).toBeVisible();
+  await expect(action.getByText("Assigned to Ari",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Mark Check fictional brand files done",exact:true}).click();
   await page.getByRole("button",{name:/^Done\b/}).click();
   await expect(page.getByRole("link",{name:"Check fictional brand files",exact:true})).toBeVisible();
@@ -38,11 +48,12 @@ test("review only saves selected actions and leaves unsupported fields blank",as
   await page.goto("/?view=inbox&id=20000000-0000-4000-8000-000000000002");
   await expect(page.getByRole("heading",{name:"Suggested action items"})).toBeVisible();
   const chosen=page.getByRole("article").filter({hasText:"Verify client brand file permissions"});
-  await expect(chosen.getByText("Ari · No due date",{exact:true})).toBeVisible();
+  await expect(chosen.getByText("Assigned to Ari · No due date",{exact:true})).toBeVisible();
   const unchecked=page.getByRole("article").filter({hasText:"Find a welcome email reviewer"});
-  await expect(unchecked.getByText("Unassigned · No due date",{exact:true})).toBeVisible();
+  await expect(unchecked.getByText("No assignee · No due date",{exact:true})).toBeVisible();
   await unchecked.getByRole("checkbox").uncheck();
   await chosen.getByText("Edit details and view source",{exact:true}).click();
+  await chosen.getByLabel("Category",{exact:true}).fill("Work");
   await chosen.getByLabel("Action",{exact:true}).fill("Review permissions with Ari");
   await page.getByRole("article").filter({hasText:"Review permissions with Ari"}).getByLabel("Due date",{exact:true}).fill("2027-01-25");
   await page.getByRole("button",{name:"Save summary and 1 action item",exact:true}).click();
@@ -51,20 +62,89 @@ test("review only saves selected actions and leaves unsupported fields blank",as
   await page.getByRole("link",{name:"Review permissions with Ari",exact:true}).click();
   const details=page.getByRole("dialog",{name:"Action details"});
   await expect(details.getByLabel("Due date",{exact:true})).toHaveValue("2027-01-25");
+  await expect(details.getByLabel("Category",{exact:true})).toHaveValue("Work");
   await expect(details.getByText("Ari will verify the sharing permissions on the client brand files.",{exact:true})).toBeVisible();
 });
 
-test("mobile workspace has two views and a due-soon filter",async({page})=>{
+test("mobile workspace has the planner and notes chat alongside the existing views",async({page})=>{
   await page.setViewportSize({width:375,height:800});
   await page.goto("/");
   const nav=page.getByRole("navigation",{name:"Main navigation"});
-  await expect(nav.getByRole("link")).toHaveCount(2);
+  await expect(nav.getByRole("link")).toHaveCount(6);
   await expect(page.getByRole("button",{name:"Analyse note",exact:true})).toBeDisabled();
+  await page.getByRole("link",{name:"Saved notes",exact:true}).click();
+  await expect(page.getByRole("complementary",{name:"Saved notes"})).toBeInViewport();
   await nav.getByRole("link",{name:"Action items",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Action items",exact:true})).toBeVisible();
   await page.getByRole("button",{name:/^Due soon\b/}).click();
   await expect(page.getByText("Overdue items and deadlines in the next 7 days")).toBeVisible();
+  await nav.getByRole("link",{name:"Daily planner"}).click();
+  await expect(page.getByRole("heading",{name:/You have \d+ tasks? due today and \d+ overdue tasks?/})).toBeVisible();
+  await nav.getByRole("link",{name:"Ask your notes"}).click();
+  await expect(page.getByRole("heading",{name:"Ask your notes",exact:true})).toBeVisible();
+  await nav.getByRole("link",{name:"Weekly recap"}).click();
+  await expect(page.getByRole("heading",{name:"Weekly productivity recap"})).toBeVisible();
+  await nav.getByRole("link",{name:/^Reminders/}).click();
+  await expect(page.getByRole("heading",{name:"Smart reminders"})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test("daily planner updates when tasks are completed and tasks group by category",async({page,request,baseURL})=>{
+  const {day}=await (await request.get("/api/workspace")).json();
+  const task=await request.post("/api/task",{headers:{Origin:baseURL},
+    data:{data:{title:"Submit thermodynamics assignment",category:"University",priority:"urgent",due_date:day}}});
+  await expect(task).toBeOK();
+  await page.goto("/?view=tasks");
+  await expect(page.getByRole("region",{name:"University",exact:true}).getByRole("link",{name:"Submit thermodynamics assignment"})).toBeVisible();
+  await page.getByRole("link",{name:"Daily planner"}).click();
+  const today=page.getByRole("region",{name:"Due today",exact:true});
+  await today.getByRole("link",{name:"Submit thermodynamics assignment"}).click();
+  await expect(page.getByRole("dialog",{name:"Action details"})).toBeVisible();
+  await page.getByRole("button",{name:"Close",exact:true}).click();
+  await today.getByRole("button",{name:"Mark Submit thermodynamics assignment done"}).click();
+  await expect(today.getByRole("link",{name:"Submit thermodynamics assignment"})).toHaveCount(0);
+});
+
+test("notes chat cites a saved document and keeps the chat after reloading",async({page,request,baseURL})=>{
+  const saved=await request.post("/api/note",{headers:{Origin:baseURL},
+    data:{data:{title:"Orchid handover",kind:"document",content:"Sarah will send the orchid invoice on Friday."}}});
+  await expect(saved).toBeOK();
+  await page.goto("/?view=ask");
+  await page.getByLabel("Your question").fill("What did Sarah say she would send me?");
+  await page.getByRole("button",{name:"Send",exact:true}).click();
+  const source=page.getByRole("list",{name:"Source notes"}).getByRole("link",{name:"Orchid handover"});
+  await expect(source).toBeVisible();
+  await page.reload();
+  await expect(source).toBeVisible();
+  await source.click();
+  await expect(page.getByRole("heading",{name:"Orchid handover"})).toBeVisible();
+});
+
+test("weekly recap and smart reminders reflect completion and dismissal",async({page,request,baseURL})=>{
+  const {day}=await (await request.get("/api/workspace")).json();
+  const submit=async (title,status)=>await expect(await request.post("/api/task",{headers:{Origin:baseURL},
+    data:{data:{title,status,due_date:day}}})).toBeOK();
+  await submit("Send the annual filing","todo");
+  await submit("Collect the signed papers","todo");
+  await submit("Complete the inventory","completed");
+  await page.goto("/?view=reports");
+  await expect(page.getByRole("region",{name:"Completed this week"}).getByRole("link",{name:"Complete the inventory"})).toBeVisible();
+  await expect(page.getByRole("region",{name:"Upcoming deadlines"}).getByRole("link",{name:"Send the annual filing"})).toBeVisible();
+
+  await page.getByRole("link",{name:/^Reminders/}).click();
+  await page.getByRole("button",{name:"Dismiss reminder for Send the annual filing"}).click();
+  await expect(page.getByRole("link",{name:"Send the annual filing"})).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading",{name:"Smart reminders"})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Send the annual filing"})).toHaveCount(0);
+  await page.getByRole("link",{name:"Collect the signed papers"}).click();
+  const task=page.getByRole("dialog",{name:"Action details"});
+  await task.getByLabel("Status",{exact:true}).selectOption("completed");
+  await task.getByRole("button",{name:"Save action"}).click();
+  await expect(page.getByRole("link",{name:"Collect the signed papers"})).toHaveCount(0);
+  await page.getByRole("link",{name:"Weekly recap"}).click();
+  await expect(page.getByRole("region",{name:"Completed this week"}).getByRole("link",{name:"Collect the signed papers"})).toBeVisible();
+  await expect(page.getByRole("region",{name:"Upcoming deadlines"}).getByRole("link",{name:"Send the annual filing"})).toBeVisible();
 });
 
 test("protected routes enforce origin and retired features are removed",async({request})=>{
@@ -77,6 +157,7 @@ test("protected routes enforce origin and retired features are removed",async({r
   const data=await local.json();
   expect(data.database).toBe("embedded");
   expect(data.ai).toBe(false);
+  expect(data.attribution).toEqual({author:"You",owner:"You"});
   expect(data).not.toHaveProperty("calendar");
   expect(data).not.toHaveProperty("reports");
   expect((await request.get("/api/plan")).status()).toBe(404);
@@ -93,7 +174,7 @@ test("a document becomes an editable note with its original file",async({page})=
   await preview.fill("Ari will confirm the new handover schedule.");
   await page.getByRole("button",{name:"Save note",exact:true}).click();
   await expect(page.getByRole("heading",{name:"handover",exact:true})).toBeVisible();
-  await expect(page.getByText("Ari will confirm the new handover schedule.",{exact:true})).toBeVisible();
+  await expect(page.getByRole("region",{name:"handover",exact:true}).getByText("Ari will confirm the new handover schedule.",{exact:true})).toBeVisible();
   const download=page.waitForEvent("download");
   await page.getByRole("link",{name:"Download handover.docx"}).click();
   expect((await download).suggestedFilename()).toBe("handover.docx");
@@ -135,6 +216,6 @@ test("recorded audio can be transcribed, edited, and saved",async({page})=>{
   await transcript.fill("Maya will send the revised handover checklist.");
   await page.getByRole("button",{name:"Save note",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Voice note",exact:true})).toBeVisible();
-  await expect(page.getByText("Maya will send the revised handover checklist.",{exact:true})).toBeVisible();
+  await expect(page.getByRole("region",{name:"Voice note",exact:true}).getByText("Maya will send the revised handover checklist.",{exact:true})).toBeVisible();
   await expect(page.getByRole("link",{name:/Download Voice note\./})).toBeVisible();
 });

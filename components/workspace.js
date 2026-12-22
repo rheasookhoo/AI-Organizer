@@ -1,23 +1,36 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, CircleAlert, Layers3, ListTodo, NotebookPen, X } from "lucide-react";
+import { Bell, CalendarDays, ChartNoAxesColumn, Check, CircleAlert, Layers3, ListTodo, MessageCircle, NotebookPen, UserRound, X } from "lucide-react";
+import { dateLabel, localDate } from "@/lib/domain";
 import { api, recordHref } from "./client.js";
+import { DailyPlanner } from "./daily-planner.js";
 import { Notes } from "./inbox.js";
+import { NotesChat } from "./notes-chat.js";
+import { Reminders, WeeklyRecap } from "./productivity.js";
 import { TaskDialog, Tasks } from "./tasks.js";
 import { Button, Empty } from "./ui.js";
 
-const tabs = [
-  { key:"notes", label:"Notes", icon:NotebookPen },
-  { key:"tasks", label:"Action items", icon:ListTodo },
+const navigation = [
+  { label:"Workspace", links:[
+    { key:"notes", label:"Notes", icon:NotebookPen },
+    { key:"tasks", label:"Action items", icon:ListTodo },
+    { key:"ask", label:"Ask your notes", icon:MessageCircle },
+  ] },
+  { label:"Planning", links:[
+    { key:"planner", label:"Daily planner", icon:CalendarDays },
+    { key:"reports", label:"Weekly recap", icon:ChartNoAxesColumn },
+    { key:"reminders", label:"Reminders", icon:Bell },
+  ] },
 ];
+const views = new Set(navigation.flatMap(group => group.links.map(link => link.key)));
 
 function getRoute() {
   const query = new URLSearchParams(window.location.search);
   const view = query.get("view");
   return {
-    view:view === "tasks" ? "tasks" : "notes",
-    id:["tasks","notes","inbox","knowledge"].includes(view) ? query.get("id") : null,
+    view:views.has(view) ? view : "notes",
+    id:views.has(view) || ["inbox","knowledge"].includes(view) ? query.get("id") : null,
     filter:query.get("filter"),
   };
 }
@@ -76,6 +89,16 @@ export default function Workspace() {
     };
   }, [refresh]);
 
+  const day = data?.day;
+  const timezone = data?.settings.timezone;
+  useEffect(() => {
+    if (!day) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible" && localDate(timezone) !== day) refresh().catch(() => {});
+    },30000);
+    return () => clearInterval(timer);
+  },[day,timezone,refresh]);
+
   function navigate(view, query = {}, scroll = true) {
     const href = recordHref(view,query);
     if (href !== window.location.pathname + window.location.search) window.history.pushState({}, "", href);
@@ -93,34 +116,50 @@ export default function Workspace() {
     },
   });
 
-  const selected = route.view === "tasks" && route.id ? data?.tasks.find(task => task.id === route.id) : null;
+  const taskView = ["tasks","planner","reports","reminders"].includes(route.view);
+  const selected = taskView && route.id ? data?.tasks.find(task => task.id === route.id) : null;
+  const query = { filter:route.filter };
+  const reminderCount = data?.reminders?.length || 0;
 
-  return <>
+  return <div className="workspace-shell">
     <a className="skip-link" href="#main">Skip to main content</a>
-    <header className="topbar">
-      <div className="topbar-inner">
-        <a className="brand" {...nav("notes")}><span className="brand-mark"><Layers3 size={20}/></span>AI Organiser</a>
-        <nav className="primary-nav" aria-label="Main navigation">
-          {tabs.map(({key,label,icon:Icon}) => <a key={key} {...nav(key)} aria-current={route.view === key ? "page" : undefined}><Icon size={16}/>{label}</a>)}
-        </nav>
+    <header className="workspace-sidebar">
+      <div className="workspace-identity">
+        <a className="brand" {...nav("notes")}><span className="brand-mark"><Layers3 size={21}/></span>AI Organiser</a>
+        {data?.attribution && <div className="workspace-owner"><UserRound size={14}/><span>{data.attribution.owner} · Workspace owner</span></div>}
       </div>
+      <nav className="primary-nav" aria-label="Main navigation">
+        {navigation.map(group => <div className="nav-group" key={group.label}>
+          <h2>{group.label}</h2>
+          {group.links.map(({key,label,icon:Icon}) => <a key={key} {...nav(key)} aria-current={route.view === key ? "page" : undefined}>
+            <Icon size={18}/><span>{label}</span>
+            {key === "reminders" && reminderCount > 0 && <span className="reminder-count">{reminderCount}</span>}
+          </a>)}
+        </div>)}
+      </nav>
+      {day && <div className="sidebar-date">
+        <CalendarDays size={17}/><time dateTime={day}>{dateLabel(day,data.settings,{ weekday:"long", day:"numeric", month:"short" })}</time>
+      </div>}
     </header>
-    <main id="main" className="main-content">
-      {data ? route.view === "notes"
-        ? <Notes data={data} noteId={route.id} draft={draft} setDraft={setDraft} act={act} navigate={navigate} nav={nav}
-            addAction={source => setNewTask({ source })} notify={notify}/>
-        : <Tasks data={data} route={route} act={act} navigate={navigate} nav={nav} addAction={() => setNewTask({})}/>
-        : error ? <div className="panel"><Empty title="Could not load your workspace" icon={CircleAlert}
+    <main id="main" className="main-content" tabIndex={-1}>
+      {data && route.view === "notes" && <Notes data={data} noteId={route.id} draft={draft} setDraft={setDraft}
+        act={act} navigate={navigate} nav={nav} addAction={source => setNewTask({ source })} notify={notify}/>}
+      {data && route.view === "tasks" && <Tasks data={data} route={route} act={act} navigate={navigate} nav={nav} addAction={() => setNewTask({})}/>}
+      {data && route.view === "planner" && <DailyPlanner data={data} act={act} nav={nav}/>}
+      {data && route.view === "ask" && <NotesChat key={route.id || "new"} id={route.id} data={data} nav={nav} navigate={navigate}/>}
+      {data && route.view === "reports" && <WeeklyRecap data={data} nav={nav}/>}
+      {data && route.view === "reminders" && <Reminders data={data} act={act} nav={nav}/>}
+      {!data && (error ? <div className="panel"><Empty title="Could not load your workspace" icon={CircleAlert}
             action={<Button onClick={() => refresh().catch(() => {})}>Try again</Button>}>{error}</Empty></div>
-          : <div className="skeleton" role="status" aria-label="Loading workspace"/>}
-      {route.view === "tasks" && route.id && data && !selected &&
-        <div className="notice">This action item is no longer available. <a {...nav("tasks")}>Back to action items</a></div>}
+          : <div className="skeleton" role="status" aria-label="Loading workspace"/>)}
+      {taskView && route.id && data && !selected &&
+        <div className="notice">This action item is no longer available. <a {...nav(route.view,query)}>Close</a></div>}
     </main>
     {data && (selected || newTask) && <TaskDialog key={selected?.id || "new"} task={selected} source={newTask?.source} data={data}
-      act={act} nav={nav} close={() => { if (selected) navigate("tasks",{ filter:route.filter },false); else setNewTask(null); }}/>}
-    {message && <div className="toast" role={message.error ? "alert" : "status"}>
+      act={act} nav={nav} close={() => { if (selected) navigate(route.view,query,false); else setNewTask(null); }}/>}
+    {message && <div className="toast" data-error={message.error} role={message.error ? "alert" : "status"}>
       {message.error ? <CircleAlert size={18}/> : <Check size={18}/>}<span>{message.text}</span>
       <Button variant="ghost" size="icon" aria-label="Dismiss message" onClick={() => setMessage(null)}><X size={17}/></Button>
     </div>}
-  </>;
+  </div>;
 }

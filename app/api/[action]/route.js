@@ -2,20 +2,21 @@
 import { noteTextLimit, uploadLimit } from "@/lib/capture";
 import { AppError, db, find } from "@/lib/server/db";
 import { applyReview, analyseNote, noteContext, persistReview, reviewFor, search } from "@/lib/server/workflows";
-import { getOrganiser, preferences, removeRecord, saveRecord, saveTask } from "@/lib/server/store";
+import { dismissReminder, getOrganiser, preferences, removeRecord, saveRecord, saveTask } from "@/lib/server/store";
 import { approvalForm, id, noteForm, taskForm, timestamp } from "@/lib/validation";
 import { extractDocument, getOriginal, removeOriginal, storeOriginal, validateFile } from "@/lib/server/files";
 import { transcribe, verifyAi } from "@/lib/server/ai";
 import { exportBackup, restoreBackup } from "@/lib/server/backup";
 import { accessResponse } from "@/lib/server/access";
+import { chatContext, chatThread, respondToQuestion, saveChatTurn } from "@/lib/server/notes-chat";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 const headers = { "Cache-Control": "no-store" };
 const json = (data, status = 200) => Response.json(data, { headers, status });
 const notFound = () => json({ error: "Unknown endpoint." }, 404);
-const readActions = new Set(["workspace","search","note","backup","download"]);
-const writeActions = new Set(["note","task","delete","process","review","verify-ai","restore"]);
+const readActions = new Set(["workspace","search","note","backup","download","notes-chat"]);
+const writeActions = new Set(["note","task","delete","process","review","verify-ai","restore","notes-chat","dismiss-reminder"]);
 const uploadActions = new Set(["extract","transcribe","upload-note"]);
 
 function fail(error) {
@@ -72,6 +73,7 @@ export async function GET(request, { params }) {
       return json(await database.tx(tx => search(tx,term,scope)));
     }
     if (action === "note") return json(await database.tx(tx => reviewFor(tx, id.parse(query.get("id")))));
+    if (action === "notes-chat") return json(await database.tx(tx => chatThread(tx,id.nullable().parse(query.get("id")))));
     if (action === "backup") return json(await database.tx(exportBackup));
     const noteId = id.parse(query.get("id"));
     const note = await database.tx(tx => find(tx, "notes", noteId));
@@ -119,7 +121,18 @@ export async function POST(request, { params }) {
     if (!writeActions.has(action)) return notFound();
     const database = await db();
     const write = fn => database.tx(fn, true);
-    const raw = await body(request, action === "restore" ? 20 * 1024 * 1024 : 500000);
+    const limit = action === "restore" ? 20 * 1024 * 1024 : action === "notes-chat" ? 16000 : 500000;
+    const raw = await body(request, limit);
+    if (action === "dismiss-reminder") {
+      const input = z.strictObject({ taskId:id, key:z.string().max(120) }).parse(raw);
+      return json(await write(tx => dismissReminder(tx,input.taskId,input.key)));
+    }
+    if (action === "notes-chat") {
+      const input = z.strictObject({ id:id.optional(), question:z.string().trim().min(1).max(2000) }).parse(raw);
+      const context = await database.tx(tx => chatContext(tx,input.id,input.question));
+      const response = await respondToQuestion(context);
+      return json(await write(tx => saveChatTurn(tx,context,response)));
+    }
     if (action === "note") {
       const input = z.object({ id:id.optional(), data:noteForm }).parse(raw);
       const fields = input.id ? input.data : { ...input.data, original:input.data.content };
