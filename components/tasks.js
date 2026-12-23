@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { ArrowUpRight, CalendarDays, Check, Circle, FileText, ListTodo, Plus, Search, UserRound } from "lucide-react";
-import { Badge, Button, Empty, Field, Modal, PageHead, RecordAttribution } from "./ui.js";
+import { Badge, Button, Empty, Field, Modal, RecordAttribution } from "./ui.js";
 import { dateLabel, daysBetween, isActive, priorities, priorityFor, priorityRank, statuses, taskCategories } from "@/lib/domain";
 
 const taskDefaults = {
@@ -77,37 +77,33 @@ export function Tasks({ data, route, act, navigate, nav, addAction }) {
   const renderRow = item => <TaskRow key={item.task.id} {...item} {...action} day={day} settings={settings} nav={nav}
     workspaceOwner={data.attribution?.owner} project={projects.get(item.task.project_id)} href={nav("tasks",{ id:item.task.id,filter },false)}/>;
 
-  return <>
-    <PageHead title="Action items">
+  return <section className="panel action-board" aria-label="Action items">
+    <div className="action-toolbar" role="group" aria-label="Action item controls">
       <Button variant="primary" onClick={addAction}><Plus size={17}/> Add action</Button>
-    </PageHead>
-    <section className="panel action-board" aria-label="Action items">
-      <div className="action-toolbar">
-        <div className="filter-tabs" aria-label="Filter action items">
-          {Object.entries(tabs).map(([key,label]) => <button type="button" aria-pressed={filter === key} key={key}
-            onClick={() => navigate("tasks",{ filter:key },false)}>{label}<span>{filtered[key].length}</span></button>)}
-        </div>
-        {tasks.length > 0 && <div className="action-tools">
-          <label className="search-input"><Search size={17}/>
-            <input type="search" aria-label="Search action items" placeholder="Search action items…" value={search} onChange={event => setSearch(event.target.value)}/>
-          </label>
-          <label className="group-control">
-            <input className="sr-only" type="checkbox" checked={grouped} onChange={event => setGrouped(event.target.checked)}/>
-            <span className="switch-track" aria-hidden="true"/> Group by project or category
-          </label>
-        </div>}
+      <div className="filter-tabs" aria-label="Filter action items">
+        {Object.entries(tabs).map(([key,label]) => <button type="button" aria-pressed={filter === key} key={key}
+          onClick={() => navigate("tasks",{ filter:key },false)}>{label}<span>{filtered[key].length}</span></button>)}
       </div>
-      {filter === "due" && <p className="sort-note">Overdue items and deadlines in the next 7 days</p>}
-      {!visible.length ? <Empty icon={ListTodo} title={query ? "No matching action items" : ({
-        open:"No open action items",due:"Nothing due soon",completed:"No completed action items",all:"No action items yet",
-      })[filter]} action={!tasks.length && <Button asChild variant="primary"><a {...nav("notes")}>Analyse a note<ArrowUpRight size={16}/></a></Button>}>
-        {!query && !tasks.length ? "Actions you save from notes will appear here." : null}
-      </Empty> : grouped ? [...groups.values()].map(({name,items}) => <section className="action-group" key={name} aria-label={name}>
-        <h2>{name} <small>{items.length}</small></h2>
-        <ul className="action-list">{items.map(renderRow)}</ul>
-      </section>) : <ul className="action-list">{visible.map(renderRow)}</ul>}
-    </section>
-  </>;
+      {tasks.length > 0 && <div className="action-tools">
+        <label className="search-input"><Search size={17}/>
+          <input type="search" aria-label="Search action items" placeholder="Search action items…" value={search} onChange={event => setSearch(event.target.value)}/>
+        </label>
+        <label className="group-control">
+          <input className="sr-only" type="checkbox" checked={grouped} onChange={event => setGrouped(event.target.checked)}/>
+          <span className="switch-track" aria-hidden="true"/> Group by project or category
+        </label>
+      </div>}
+    </div>
+    {filter === "due" && <p className="sort-note">Overdue items and deadlines in the next 7 days</p>}
+    {!visible.length ? <Empty icon={ListTodo} title={query ? "No matching action items" : ({
+      open:"No open action items",due:"Nothing due soon",completed:"No completed action items",all:"No action items yet",
+    })[filter]} action={!tasks.length && <Button asChild variant="primary"><a {...nav("notes")}>Analyse a note<ArrowUpRight size={16}/></a></Button>}>
+      {!query && !tasks.length ? "Actions you save from notes will appear here." : null}
+    </Empty> : grouped ? [...groups.values()].map(({name,items}) => <section className="action-group" key={name} aria-label={name}>
+      <h2>{name} <small>{items.length}</small></h2>
+      <ul className="action-list">{items.map(renderRow)}</ul>
+    </section>) : <ul className="action-list">{visible.map(renderRow)}</ul>}
+  </section>;
 }
 
 export function useTaskCompletion(act) {

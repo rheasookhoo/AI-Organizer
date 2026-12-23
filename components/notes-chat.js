@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Bell, CalendarDays, ChartNoAxesColumn, FileText, ListTodo, MessageCircle, Plus, Send } from "lucide-react";
 import { api } from "./client.js";
-import { Button, Empty, Field, PageHead } from "./ui.js";
+import { Button, Empty, Field } from "./ui.js";
 
 const questions = ["What should I work on today?", "What did we finish this week?", "What did we decide in the last meeting?"];
 const endpoint = "notes-chat";
@@ -66,16 +66,17 @@ export function NotesChat({ id, data, nav, initialThread, startChat }) {
     }
   }
 
-  return <>
-    <PageHead title="Ask your workspace" description="Ask about notes, action items, deadlines, projects, and progress.">
-      {id && <Button asChild><a {...nav("ask")}><Plus size={17}/> New chat</a></Button>}
-    </PageHead>
-    {loadError ? <div className="panel"><Empty title="Could not open the chat" action={
-      <Button onClick={() => { setLoadError(""); setRetry(value => value + 1); }}>Try again</Button>
+  const newChat = id && <Button asChild><a {...nav("ask")}><Plus size={17}/> New chat</a></Button>;
+  return loadError ? <div className="panel"><Empty title="Could not open the chat" action={
+      <div className="form-actions">
+        <Button onClick={() => { setLoadError(""); setRetry(value => value + 1); }}>Try again</Button>
+        {newChat}
+      </div>
     }>{loadError}</Empty></div>
     : !thread ? <div className="skeleton" role="status" aria-label="Loading chat"/>
     : <div className="chat-layout">
       <section className="panel chat-panel" aria-label="Workspace chat">
+        {newChat && <div className="panel-actions">{newChat}</div>}
         <div className="chat-log" ref={log} role="log" aria-label="Messages">
           {!thread.messages.length && !busy ? <div className="chat-start">
             {hasData ? <>
@@ -117,6 +118,5 @@ export function NotesChat({ id, data, nav, initialThread, startChat }) {
           </a>
         </li>)}</ul>
       </aside>}
-    </div>}
-  </>;
+    </div>;
 }

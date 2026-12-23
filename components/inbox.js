@@ -1,30 +1,24 @@
 ﻿"use client";
 
 import { useEffect, useId, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, AudioLines, Check, ChevronRight, FileText, ListTodo, Plus, Search } from "lucide-react";
+import { ArrowRight, AudioLines, Check, ChevronRight, FileText, ListTodo, Plus, Search } from "lucide-react";
 import { api } from "./client.js";
 import { Composer } from "./capture.js";
 import { ActionFields, cleanTask } from "./tasks.js";
-import { Badge, Button, Empty, Field, Modal, PageHead, RecordAttribution } from "./ui.js";
+import { Badge, Button, Empty, Field, Modal, RecordAttribution } from "./ui.js";
 import { dateLabel } from "@/lib/domain";
 
 const stateLabel = { captured:"Unanalysed", review:"Review ready", processed:"Saved" };
 
 export function Notes({ data, noteId, draft, setDraft, act, navigate, nav, addAction, notify }) {
-  return <>
-    <PageHead title="Notes">
-      {noteId ? <Button variant="primary" onClick={() => navigate("notes")}><Plus size={17}/> New note</Button>
-        : <a className="mobile-notes-link" href="#saved-notes">Saved notes<ArrowDown size={15}/></a>}
-    </PageHead>
-    <div className="notes-layout">
-      <div className="note-main">
-        {noteId ? <NoteDetail key={noteId} id={noteId} data={data} act={act} nav={nav} navigate={navigate}
-          addAction={addAction} notify={notify}/>
-          : <Composer draft={draft} setDraft={setDraft} canAnalyse={data.ai} act={act} navigate={navigate}/>}
-      </div>
-      <NoteList data={data} noteId={noteId} nav={nav}/>
+  return <div className="notes-layout">
+    <div className="note-main">
+      {noteId ? <NoteDetail key={noteId} id={noteId} data={data} act={act} nav={nav} navigate={navigate}
+        addAction={addAction} notify={notify}/>
+        : <Composer draft={draft} setDraft={setDraft} canAnalyse={data.ai} act={act} navigate={navigate}/>}
     </div>
-  </>;
+    <NoteList data={data} noteId={noteId} nav={nav}/>
+  </div>;
 }
 
 function NoteList({ data, noteId, nav }) {
@@ -108,8 +102,12 @@ function NoteDetail({ id, data, act, nav, navigate, addAction, notify }) {
 
   return <section className="panel note-detail" aria-labelledby="note-detail-heading">
     <header className="panel-heading">
-      <div><small>{dateLabel(note.created_at,data.settings)}</small><h2 id="note-detail-heading">{note.title}</h2></div>
-      <Badge>{stateLabel[note.state]}</Badge>
+      <div className="note-detail-title">
+        <small>{dateLabel(note.created_at,data.settings)}</small>
+        <h2 id="note-detail-heading">{note.title}</h2>
+        <Badge>{stateLabel[note.state]}</Badge>
+      </div>
+      <Button asChild variant="primary"><a {...nav("notes")}><Plus size={17}/> New note</a></Button>
     </header>
     <div className="panel-body form-stack">
       <RecordAttribution attribution={data.attribution}/>
@@ -132,8 +130,7 @@ function NoteDetail({ id, data, act, nav, navigate, addAction, notify }) {
           {note.attachment && <a className="plain-link" href={"/api/download?id=" + id}>Download {note.attachment.name}</a>}
         </div>
       </details>
-      <div className="detail-footer">
-        <Button asChild variant="ghost"><a {...nav("notes")}><ArrowLeft size={16}/> New note</a></Button>
+      <div className="form-actions">
         <Button variant="ghost" onClick={remove} disabled={busy}>Delete note</Button>
       </div>
     </div>

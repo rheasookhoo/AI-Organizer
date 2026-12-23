@@ -58,10 +58,3 @@ export function Empty({ icon: Icon = Inbox, title, children, action }) {
     <strong>{title}</strong>{children && <p>{children}</p>}{action}
   </div>;
 }
-
-export function PageHead({ title, description, children }) {
-  return <header className="page-head">
-    <div><h1>{title}</h1>{description && <p>{description}</p>}</div>
-    {children && <div className="page-actions">{children}</div>}
-  </header>;
-}

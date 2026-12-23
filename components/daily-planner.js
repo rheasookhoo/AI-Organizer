@@ -3,12 +3,12 @@
 import { useEffect, useRef } from "react";
 import { ArrowUpRight, CalendarCheck, CalendarDays, Clock, ListTodo, Plus } from "lucide-react";
 import { DateTime } from "luxon";
-import { blocking, dateLabel, isActive, priorityFor, priorityRank } from "@/lib/domain";
+import { blocking, isActive, priorityFor, priorityRank } from "@/lib/domain";
 import { dailyTodo } from "@/lib/planner";
 import { PlannerCalendar, supportedDate } from "./planner-calendar.js";
 import styles from "./planner-calendar.module.css";
 import { TaskRow, useTaskCompletion } from "./tasks.js";
-import { Button, Empty, PageHead } from "./ui.js";
+import { Button, Empty } from "./ui.js";
 
 function parseDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? "")) return null;
@@ -78,6 +78,7 @@ export function DailyPlanner({ data, route, act, nav, addAction }) {
       <div className="panel grouped-panel">
         <section className="planner-summary" aria-label="Deadline summary">
           <h2 aria-live="polite">{summary}</h2>
+          <a className="plain-link" {...nav("tasks")}>All action items<ArrowUpRight size={15}/></a>
         </section>
         {today.length > 0 && renderSection({ title:"Due today",items:today,icon:CalendarCheck,tone:"warning" })}
         {overdue.length > 0 && renderSection({ title:"Overdue",items:overdue,icon:Clock,tone:"danger" })}
@@ -92,11 +93,6 @@ export function DailyPlanner({ data, route, act, nav, addAction }) {
   }
 
   return <>
-    <div className={styles.plannerHeading}>
-      <PageHead title="Daily planner" description={dateLabel(day,settings,{ weekday:"long",day:"numeric",month:"long",year:"numeric" })}>
-        <Button asChild><a {...nav("tasks")}>All action items<ArrowUpRight size={16}/></a></Button>
-      </PageHead>
-    </div>
     <PlannerCalendar mode={mode} date={date} today={day} settings={settings} tasksByDate={tasksByDate} nav={nav} headingRef={heading}>
       {mode === "day" && renderDay()}
     </PlannerCalendar>

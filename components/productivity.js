@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ArrowUpRight, Bell, CalendarDays, Check, Clock, X } from "lucide-react";
 import { dateLabel, weeklyRecap } from "@/lib/domain";
 import { reminderTitles } from "@/lib/reminders";
-import { Button, Empty, PageHead } from "./ui.js";
+import { Button, Empty } from "./ui.js";
 
 export function WeeklyRecap({ data, nav }) {
   const { tasks, day, settings } = data;
@@ -14,28 +14,28 @@ export function WeeklyRecap({ data, nav }) {
     { key:"overdue", title:"Overdue", icon:Clock, items:recap.overdue, empty:"No overdue tasks." },
     { key:"upcoming", title:"Upcoming deadlines", icon:CalendarDays, items:recap.upcoming, empty:"No deadlines in the next seven days." },
   ];
-  const dateRange = dateLabel(recap.start,settings) + " – " + dateLabel(recap.end,settings);
-
-  return <>
-    <PageHead title="Weekly recap" description={dateRange}/>
-    <div className="recap-layout">
-      <div className="panel recap-overview" role="group" aria-label="Weekly totals">
+  return <div className="recap-layout">
+    <div className="panel">
+      <p className="recap-range"><CalendarDays size={16} aria-hidden="true"/><span>
+        <time dateTime={recap.start}>{dateLabel(recap.start,settings)}</time> – <time dateTime={recap.end}>{dateLabel(recap.end,settings)}</time>
+      </span></p>
+      <div className="recap-overview" role="group" aria-label="Weekly totals">
         <a className="recap-total" href="#recap-completed"><strong>{recap.completed.length}</strong><span>Completed this week</span></a>
         <a className="recap-total" {...nav("tasks")}><strong>{recap.outstanding}</strong><span>Outstanding now</span></a>
         <a className="recap-total" href="#recap-overdue"><strong>{recap.overdue.length}</strong><span>Overdue</span></a>
         <a className="recap-total" href="#recap-upcoming"><strong>{recap.upcoming.length}</strong><span>Due in the next 7 days</span></a>
       </div>
-      <div className="panel grouped-panel">
-        {sections.map(({ key,title,icon:Icon,items,empty }) => <section className="recap-section" key={key} id={"recap-" + key} aria-label={title} tabIndex={-1}>
-          <header className="panel-heading"><Icon size={17}/><h2>{title}</h2></header>
-          {items.length ? <ul className="productivity-list">{items.map(task => <li key={task.id}>
-            <a className="action-title" {...nav("reports",{ id:task.id },false)}>{task.title}</a>
-            <small>{key === "completed" ? dateLabel(task.completed_at,settings) : task.due_date === day ? "Due today" : dateLabel(task.due_date,settings)}</small>
-          </li>)}</ul> : <p className="panel-body muted">{empty}</p>}
-        </section>)}
-      </div>
     </div>
-  </>;
+    <div className="panel grouped-panel">
+      {sections.map(({ key,title,icon:Icon,items,empty }) => <section className="recap-section" key={key} id={"recap-" + key} aria-label={title} tabIndex={-1}>
+        <header className="panel-heading"><Icon size={17}/><h2>{title}</h2></header>
+        {items.length ? <ul className="productivity-list">{items.map(task => <li key={task.id}>
+          <a className="action-title" {...nav("reports",{ id:task.id },false)}>{task.title}</a>
+          <small>{key === "completed" ? dateLabel(task.completed_at,settings) : task.due_date === day ? "Due today" : dateLabel(task.due_date,settings)}</small>
+        </li>)}</ul> : <p className="panel-body muted">{empty}</p>}
+      </section>)}
+    </div>
+  </div>;
 }
 
 function reminderDetail(reminder, settings) {
@@ -64,11 +64,8 @@ export function Reminders({ data, act, nav }) {
     }
   }
 
-  return <>
-    <PageHead title="Reminders">
-      <Button asChild><a {...nav("tasks")}>View action items<ArrowUpRight size={16}/></a></Button>
-    </PageHead>
-    <section className="panel grouped-panel reminder-board" aria-label="Current reminders">
+  return <section className="panel" aria-label="Current reminders">
+    <div className="grouped-panel reminder-board">
       {groups.size ? [...groups].map(([kind,items]) => <section className="reminder-group" key={kind} aria-label={reminderTitles[kind]}>
         <header className="panel-heading">
           <span className="section-icon" data-tone={kind === "overdue" ? "danger" : kind === "stale" ? "neutral" : "warning"}>
@@ -87,6 +84,9 @@ export function Reminders({ data, act, nav }) {
       </section>) : <Empty title="No current reminders" icon={Bell}>
         Overdue tasks, deadlines within three days, and tasks open for at least a week will appear here.
       </Empty>}
-    </section>
-  </>;
+    </div>
+    <footer className="panel-actions">
+      <Button asChild><a {...nav("tasks")}>View action items<ArrowUpRight size={16}/></a></Button>
+    </footer>
+  </section>;
 }

@@ -183,6 +183,7 @@ export default function Workspace() {
   const selected = taskView && route.id ? data?.tasks.find(task => task.id === route.id) : null;
   const query = { filter:route.filter, date:route.date, month:route.month, mode:route.mode };
   const reminderCount = data?.reminders?.length || 0;
+  const title = destinations.find(link=>link.key === route.view)?.label || "Organiser";
 
   return <div className="workspace-shell">
     <a className="skip-link" href="#main">Skip to main content</a>
@@ -205,7 +206,8 @@ export default function Workspace() {
         <CalendarDays size={17}/><time dateTime={day}>{dateLabel(day,data.settings,{ weekday:"long", day:"numeric", month:"short" })}</time>
       </div>}
     </header>
-    <main id="main" className="main-content" tabIndex={-1} ref={main}>
+    <main id="main" className="main-content" aria-labelledby="workspace-view-title" tabIndex={-1} ref={main}>
+      <h1 id="workspace-view-title" className="sr-only">{title}</h1>
       <div className="view-content" key={route.view}>
         {data && route.view === "notes" && <Notes data={data} noteId={route.id} draft={draft} setDraft={setDraft}
           act={act} navigate={navigate} nav={nav} addAction={source => setNewTask({ source })} notify={notify}/>}

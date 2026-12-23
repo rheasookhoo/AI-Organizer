@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, FileText, Mic, Square, Type, Upload, X } from "lucide-react";
+import { ArrowDown, AudioLines, FileText, Mic, Square, Type, Upload, X } from "lucide-react";
 import { audioExtensions, documentExtensions, noteTextLimit, uploadLimit } from "@/lib/capture";
 import { api } from "./client.js";
 import { Button, Field } from "./ui.js";
@@ -95,6 +95,7 @@ export function Composer({ draft, setDraft, canAnalyse, act, navigate }) {
   return <section className="panel composer" aria-labelledby="compose-heading">
     <div className="panel-heading">
       <h2 id="compose-heading">New note</h2>
+      <a className="mobile-notes-link" href="#saved-notes">Saved notes<ArrowDown size={15}/></a>
     </div>
     <div className="capture-tabs" role="group" aria-label="Note input method">
       {modes.map(({id,label,icon:Icon}) => <button key={id} type="button" aria-pressed={id === mode} disabled={disabled}

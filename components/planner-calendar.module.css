@@ -156,7 +156,6 @@
 }
 
 @media (max-width: 460px) {
-  .plannerHeading :global(.page-actions) { display: none; }
   .toolbar { padding-inline: 10px; gap: 9px 6px; }
   .controls { gap: 3px; }
   .controls a[aria-label], .controls button[aria-label] { width: 36px; }
