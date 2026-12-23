@@ -76,16 +76,15 @@ export function NotesChat({ id, data, nav, navigate }) {
         <div className="chat-log" ref={log} role="log" aria-label="Messages">
           {!thread.messages.length && !busy ? <div className="chat-start">
             {hasData ? <>
-              <span className="section-icon"><MessageCircle size={21}/></span>
-              <h2>What would you like to find?</h2>
-              <div className="chat-prompts">{questions.map(prompt => <Button key={prompt} size="sm" onClick={() => {
+              <h2>Suggested questions</h2>
+              <div className="chat-prompts">{questions.map(prompt => <button type="button" key={prompt} onClick={() => {
                 setQuestion(prompt);
                 composer.current?.focus();
-              }}>{prompt}</Button>)}</div>
+              }}>{prompt}<ArrowUpRight size={15}/></button>)}</div>
             </> : <Empty title="Add a note or action item to start" action={<Button asChild><a {...nav("notes")}>Go to Notes<ArrowUpRight size={15}/></a></Button>}/>}
           </div> : null}
           {thread.messages.map(message => <article className={"chat-message chat-" + message.role} key={message.id}>
-            <h2>{message.role === "user" ? "You" : "AI Organiser"}</h2>
+            <h2>{message.role === "user" ? "You" : "Answer"}</h2>
             <p>{message.body}</p>
             {message.references_json?.length > 0 && <ul className="chat-sources" aria-label="Sources">
               {message.references_json.map(source => <li key={source.view+":"+(source.id || source.title)}>
@@ -103,7 +102,7 @@ export function NotesChat({ id, data, nav, navigate }) {
           <Field label="Your question"><textarea ref={composer} value={question} onChange={event => setQuestion(event.target.value)}
             placeholder="Ask a question about your workspace…" rows={2} maxLength={2000} required disabled={busy || !hasData}/></Field>
           <Button variant="primary" type="submit" busy={busy} disabled={!question.trim() || !hasData}><Send size={16}/> Send</Button>
-          <p className="muted">{data.ai ? "OpenRouter processes your question, recent messages, and relevant workspace information." : "Workspace summaries and matching excerpts are available without AI."}</p>
+          <p className="muted">{data.ai ? "Questions and relevant workspace records are processed with OpenRouter." : "Workspace summaries and excerpts are available."}</p>
           {sendError && <p className="notice" role="alert">{sendError}</p>}
         </form>
       </section>

@@ -78,7 +78,7 @@ export function Tasks({ data, route, act, navigate, nav, addAction }) {
     workspaceOwner={data.attribution?.owner} project={projects.get(item.task.project_id)} href={nav("tasks",{ id:item.task.id,filter },false)}/>;
 
   return <>
-    <PageHead title="Action items" description="See what’s due, what matters most, and what you’ve finished.">
+    <PageHead title="Action items">
       <Button variant="primary" onClick={addAction}><Plus size={17}/> Add action</Button>
     </PageHead>
     <section className="panel action-board" aria-label="Action items">

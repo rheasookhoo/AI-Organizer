@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, Bell, CalendarDays, Check, Clock, ListTodo, X } from "lucide-react";
+import { ArrowUpRight, Bell, CalendarDays, Check, Clock, X } from "lucide-react";
 import { dateLabel, weeklyRecap } from "@/lib/domain";
 import { reminderTitles } from "@/lib/reminders";
 import { Button, Empty, PageHead } from "./ui.js";
@@ -17,12 +17,12 @@ export function WeeklyRecap({ data, nav }) {
   const dateRange = dateLabel(recap.start,settings) + " – " + dateLabel(recap.end,settings);
 
   return <>
-    <PageHead title="Weekly productivity recap" description={dateRange}/>
+    <PageHead title="Weekly recap" description={dateRange}/>
     <div className="recap-overview" aria-label="Weekly totals">
-      <a className="panel recap-total" href="#recap-completed"><span className="section-icon"><Check size={18}/></span><strong>{recap.completed.length}</strong><span>Completed this week</span></a>
-      <a className="panel recap-total" {...nav("tasks")}><span className="section-icon" data-tone="neutral"><ListTodo size={18}/></span><strong>{recap.outstanding}</strong><span>Outstanding now</span></a>
-      <a className="panel recap-total" href="#recap-overdue"><span className="section-icon" data-tone="danger"><Clock size={18}/></span><strong>{recap.overdue.length}</strong><span>Overdue</span></a>
-      <a className="panel recap-total" href="#recap-upcoming"><span className="section-icon" data-tone="warning"><CalendarDays size={18}/></span><strong>{recap.upcoming.length}</strong><span>Due in the next 7 days</span></a>
+      <a className="panel recap-total" href="#recap-completed"><strong>{recap.completed.length}</strong><span>Completed this week</span></a>
+      <a className="panel recap-total" {...nav("tasks")}><strong>{recap.outstanding}</strong><span>Outstanding now</span></a>
+      <a className="panel recap-total" href="#recap-overdue"><strong>{recap.overdue.length}</strong><span>Overdue</span></a>
+      <a className="panel recap-total" href="#recap-upcoming"><strong>{recap.upcoming.length}</strong><span>Due in the next 7 days</span></a>
     </div>
     <div className="recap-details">
       {sections.map(({ key,title,icon:Icon,items,empty }) => <section className="panel recap-section" key={key} id={"recap-" + key} aria-label={title}>
@@ -63,7 +63,7 @@ export function Reminders({ data, act, nav }) {
   }
 
   return <>
-    <PageHead title="Smart reminders">
+    <PageHead title="Reminders">
       <Button asChild><a {...nav("tasks")}>View action items<ArrowUpRight size={16}/></a></Button>
     </PageHead>
     <section className="reminders-groups" aria-label="Current reminders">

@@ -57,8 +57,8 @@ export function Empty({ icon: Icon = Inbox, title, children, action }) {
   </div>;
 }
 
-export function PageHead({ title, description, featured = false, children }) {
-  return <header className={featured ? "page-head page-head-featured" : "page-head"}>
+export function PageHead({ title, description, children }) {
+  return <header className="page-head">
     <div><h1>{title}</h1>{description && <p>{description}</p>}</div>
     {children && <div className="page-actions">{children}</div>}
   </header>;

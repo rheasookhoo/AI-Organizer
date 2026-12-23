@@ -83,9 +83,9 @@ test("mobile workspace has the planner and notes chat alongside the existing vie
   await nav.getByRole("link",{name:"Ask your workspace"}).click();
   await expect(page.getByRole("heading",{name:"Ask your workspace",exact:true})).toBeVisible();
   await nav.getByRole("link",{name:"Weekly recap"}).click();
-  await expect(page.getByRole("heading",{name:"Weekly productivity recap"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Weekly recap"})).toBeVisible();
   await nav.getByRole("link",{name:/^Reminders/}).click();
-  await expect(page.getByRole("heading",{name:"Smart reminders"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Reminders",exact:true})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
@@ -150,7 +150,7 @@ test("weekly recap and smart reminders reflect completion and dismissal",async({
   await page.getByRole("button",{name:"Dismiss reminder for Send the annual filing"}).click();
   await expect(page.getByRole("link",{name:"Send the annual filing"})).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole("heading",{name:"Smart reminders"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Reminders",exact:true})).toBeVisible();
   await expect(page.getByRole("link",{name:"Send the annual filing"})).toHaveCount(0);
   await page.getByRole("link",{name:"Collect the signed papers"}).click();
   const task=page.getByRole("dialog",{name:"Action details"});

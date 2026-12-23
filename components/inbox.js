@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, AudioLines, Check, ChevronRight, FileText, FolderOpen, ListTodo, Plus, Search, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, AudioLines, Check, ChevronRight, FileText, ListTodo, Plus, Search } from "lucide-react";
 import { api } from "./client.js";
 import { Composer } from "./capture.js";
 import { ActionFields, cleanTask } from "./tasks.js";
@@ -12,7 +12,7 @@ const stateLabel = { captured:"Unanalysed", review:"Review ready", processed:"Sa
 
 export function Notes({ data, noteId, draft, setDraft, act, navigate, nav, addAction, notify }) {
   return <>
-    <PageHead title="Notes" description="Turn meeting notes, documents, and voice recordings into clear next steps." featured={!noteId}>
+    <PageHead title="Notes">
       {noteId && <Button variant="primary" onClick={() => navigate("notes")}><Plus size={17}/> New note</Button>}
     </PageHead>
     <div className="notes-layout">
@@ -46,7 +46,7 @@ function NoteList({ data, noteId, nav }) {
   const searchError = term && result?.term === term && result.error;
   const visible = term ? data.notes.filter(note => !searching && result?.ids?.has(note.id)) : data.notes;
   return <aside id="saved-notes" className="panel note-list" aria-labelledby="notes-heading">
-    <div className="panel-heading"><span className="section-icon"><FolderOpen size={20}/></span><h2 id="notes-heading">Saved notes</h2><small>{data.notes.length}</small></div>
+    <div className="panel-heading"><h2 id="notes-heading">Saved notes</h2><small>{data.notes.length}</small></div>
     {data.notes.length > 0 && <label className="search-input"><Search size={16}/><input aria-label="Search notes" placeholder="Search notes…" type="search"
       maxLength={200} value={query} onChange={event => setQuery(event.target.value)}/></label>}
     {searching ? <p className="list-message" role="status">Searching…</p>
@@ -112,9 +112,9 @@ function NoteDetail({ id, data, act, nav, navigate, addAction, notify }) {
       <RecordAttribution attribution={data.attribution}/>
       {note.state === "review" && run?.state === "pending"
         ? <Review key={run.id + ":" + detail.suggestions.map(item => item.state).join(",")} detail={detail} data={data} act={act} reload={reload}/>
-        : note.summary && <section className="summary-box"><h3><Sparkles size={16}/> Summary</h3><p>{note.summary}</p></section>}
+        : note.summary && <section className="summary-box"><h3>Summary</h3><p>{note.summary}</p></section>}
       {note.state === "captured" && <div className="inline-fields">
-        <Button variant="primary" onClick={analyse} disabled={!data.ai} busy={busy}><Sparkles size={16}/>{busy ? "Analysing…" : "Analyse note"}</Button>
+        <Button variant="primary" onClick={analyse} disabled={!data.ai} busy={busy}>{busy ? "Analysing…" : "Analyse note"}</Button>
         <Button variant="ghost" onClick={() => setEditing(true)} disabled={busy}>Edit text</Button>
       </div>}
       {(linked.length > 0 || note.state !== "review") && <section className="linked-actions">
@@ -198,7 +198,7 @@ function Review({ detail, data, act, reload }) {
 
   return <form className="form-stack review" onSubmit={submit}>
     <section className="summary-box">
-      <h3><Sparkles size={17}/> Summary</h3>
+      <h3>Summary</h3>
       <textarea aria-label="Summary" rows={3} required maxLength={3500} value={summary} onChange={event => setSummary(event.target.value)}/>
     </section>
     <section className="review-actions">
