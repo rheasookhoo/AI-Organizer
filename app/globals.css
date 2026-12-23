@@ -1,41 +1,41 @@
 ﻿@import "tailwindcss";
 
 :root {
-  color-scheme: only light;
-  --bg: #eff1f4;
-  --canvas-light: #f7f8fa;
-  --panel: #fff;
-  --glass: #ffffffb8;
-  --glass-strong: #ffffffe5;
-  --sheet: #fffffff4;
-  --glass-edge: #ffffffef;
-  --surface: #f6f7f9;
-  --raised: #fff;
-  --selected: #e7e9ed;
-  --rim: #ffffff9e;
-  --text: #23262a;
-  --muted: #565c65;
-  --line: #1e27351b;
-  --line-strong: #1e273531;
-  --field-edge: #858b94;
-  --soft: #25324b0a;
-  --primary: #171a1f;
-  --primary-hover: #323740;
-  --on-primary: #fff;
-  --accent: #323841;
-  --accent-soft: #25324b13;
-  --accent-line: #25324b52;
-  --focus: #414955;
-  --danger: #262a30;
-  --danger-soft: #e2e5ea;
-  --warning: #3c424c;
-  --warning-soft: #ebedf0;
+  color-scheme: dark;
+  --bg: #151515;
+  --canvas-light: #323232;
+  --panel: #252525;
+  --glass: #303030ad;
+  --glass-strong: #282828eb;
+  --sheet: #282828f5;
+  --glass-edge: #ffffff29;
+  --surface: #1e1e1e;
+  --raised: #373737;
+  --selected: #3a3a3a;
+  --rim: #ffffff28;
+  --text: #f4f4f4;
+  --muted: #bfbfbf;
+  --line: #ffffff24;
+  --line-strong: #ffffff39;
+  --field-edge: #777;
+  --soft: #ffffff0a;
+  --primary: #f0f0f0;
+  --primary-hover: #d9d9d9;
+  --on-primary: #191919;
+  --accent: #d0d0d0;
+  --accent-soft: #ffffff17;
+  --accent-line: #ffffff52;
+  --focus: #d9d9d9;
+  --danger: #f1f1f1;
+  --danger-soft: #3e3e3e;
+  --warning: #dedede;
+  --warning-soft: #343434;
   --radius: 22px;
   --control-radius: 14px;
   --inset: clamp(19px, 2.3vw, 30px);
   --section-gap: clamp(16px, 2.2vw, 28px);
-  --shadow: 0 1px 2px #2029380d, 0 12px 24px -16px #2029382d;
-  --glass-shadow: inset 0 1px 0 var(--rim), 0 0 0 1px #20293813, 0 4px 14px #2029380e, 0 20px 40px -23px #20293835;
+  --shadow: 0 2px 4px #0002, 0 8px 24px -15px #000b;
+  --glass-shadow: inset 0 1px 0 var(--rim), 0 0 0 1px #0008, 0 5px 16px #0004, 0 20px 40px -23px #000a;
   --ease: cubic-bezier(.2,.75,.25,1);
   --sans: -apple-system, BlinkMacSystemFont, "Inter Variable", Inter, system-ui, sans-serif;
 }
@@ -329,7 +329,7 @@ button.action-check:hover { background: var(--accent-soft); color: var(--primary
 .recap-total:hover > span { text-decoration: underline; text-underline-offset: 3px; }
 .recap-total:first-child { border-start-start-radius: var(--radius); background: var(--primary); color: var(--on-primary); }
 .recap-total:first-child:hover { background: var(--primary-hover); }
-.recap-total:first-child > span { color: #ffffffe0; }
+.recap-total:first-child > span { color: var(--on-primary); }
 .recap-total:nth-child(2) { border-start-end-radius: var(--radius); }
 .recap-total:nth-child(3) { border-end-start-radius: var(--radius); }
 .recap-total:last-child { border-end-end-radius: var(--radius); }

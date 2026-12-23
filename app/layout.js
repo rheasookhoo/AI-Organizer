@@ -6,8 +6,8 @@ export const viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  colorScheme: "only light",
-  themeColor: "#eff1f4",
+  colorScheme: "dark",
+  themeColor: "#151515",
 };
 
 export const metadata = {
