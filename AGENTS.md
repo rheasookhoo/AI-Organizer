@@ -15,3 +15,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Publish completed changes
+
+For each completed change to this project, run the relevant checks, commit the task files, and push to `main` on `origin` ([GitHub](https://github.com/rheasookhoo/AI-Organizer)).
+
+Vercel deploys from `main`. Wait for the production deployment to succeed and verify the change on the [live app](https://ai-organizer-rheasookhoo.vercel.app) before reporting completion.
