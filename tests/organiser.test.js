@@ -379,13 +379,13 @@ test("notes chat finds saved original text, persists follow-ups and checks citat
     title:"Hyacinth meeting",kind:"document",content:"The group confirmed the handover date.",original:"Opening\n"+excerpt,
   }));
   const context=await db.tx(tx=>chatContext(tx,null,"What did Sarah say she would send me?"));
-  const answer=await respondToQuestion(context,async ({notes})=>{
-    assert.equal(notes[0].id,note.id);
-    assert.ok(notes[0].passages.some(passage=>passage.includes(excerpt)));
+  const answer=await respondToQuestion(context,async ({sources})=>{
+    const source=sources.find(source=>source.key==="note/"+note.id);
+    assert.ok(source.facts.passages.some(passage=>passage.includes(excerpt)));
     return {result:{answer:"Sarah will send the hyacinth invoice.",references:[
-      {note_id:note.id,excerpt:"Invented citation."},
-      {note_id:crypto.randomUUID(),excerpt},
-      {note_id:note.id,excerpt},
+      {source_key:"note/"+note.id,excerpt:"Invented citation."},
+      {source_key:"note/"+crypto.randomUUID(),excerpt},
+      {source_key:"note/"+note.id,excerpt},
     ]}};
   });
   assert.deepEqual(answer.references,[{id:note.id,view:"notes",title:note.title,excerpt}]);
@@ -400,6 +400,33 @@ test("notes chat finds saved original text, persists follow-ups and checks citat
   assert.equal(next.notes[0].id,note.id);
   await db.tx(tx=>saveChatTurn(tx,followUp,answer));
   await assert.rejects(db.tx(tx=>saveChatTurn(tx,next,answer)),/conversation changed/);
+});
+
+test("workspace chat combines tasks, project progress, the planner, recap, and reminders",async()=>{
+  const {day}=await db.tx(getOrganiser);
+  const project=await db.tx(tx=>saveRecord(tx,"projects",null,{name:"Orchid showcase"}));
+  const active=await db.tx(tx=>make(tx,"Review Orchid checkout",{project_id:project.id,owner:"Inez",category:"Website",due_date:day,priority:"high"}));
+  const done=await db.tx(tx=>make(tx,"Finish Orchid copy",{project_id:project.id,status:"completed"}));
+  const context=await db.tx(tx=>chatContext(tx,null,"What is due today on the Orchid project, and what is done?"));
+  const reply=await respondToQuestion(context,async input=>{
+    const sources=new Map(input.sources.map(source=>[source.key,source.facts]));
+    assert.equal(sources.get("task/"+active.id).assignee,"Inez");
+    assert.equal(sources.get("task/"+active.id).priority,"High");
+    assert.equal(sources.get("task/"+done.id).status,"Completed");
+    assert.equal(sources.get("project/"+project.id).percent,50);
+    assert.ok(sources.get("planner").due_today.items.some(item=>item.title===active.title));
+    assert.ok(sources.get("reports").completed_this_week.items.some(item=>item.title===done.title));
+    assert.ok(sources.get("reminders").items.some(item=>item.title===active.title));
+    return {result:{answer:"Inez should review checkout today. The copy is done.",references:[
+      {source_key:"task/"+active.id,excerpt:null},{source_key:"project/"+project.id,excerpt:null},{source_key:"reports",excerpt:null},
+    ]}};
+  });
+  assert.deepEqual(reply.references.map(({view})=>view),["tasks","projects","reports"]);
+  assert.equal(reply.references[0].id,active.id);
+  const saved=await db.tx(tx=>saveChatTurn(tx,context,reply));
+  const thread=await db.tx(tx=>chatThread(tx,saved.id));
+  assert.deepEqual(thread.messages[1].references_json,reply.references);
+  assert.ok((await respondToQuestion(context,null)).references.some(source=>source.view==="planner"));
 });
 
 test("focus persistence, search, undo and structural backup restoration",async()=>{

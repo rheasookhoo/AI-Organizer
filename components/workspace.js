@@ -15,7 +15,7 @@ const navigation = [
   { label:"Workspace", links:[
     { key:"notes", label:"Notes", icon:NotebookPen },
     { key:"tasks", label:"Action items", icon:ListTodo },
-    { key:"ask", label:"Ask your notes", icon:MessageCircle },
+    { key:"ask", label:"Ask your workspace", icon:MessageCircle },
   ] },
   { label:"Planning", links:[
     { key:"planner", label:"Daily planner", icon:CalendarDays },

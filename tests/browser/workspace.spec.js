@@ -80,8 +80,8 @@ test("mobile workspace has the planner and notes chat alongside the existing vie
   await expect(page.getByText("Overdue items and deadlines in the next 7 days")).toBeVisible();
   await nav.getByRole("link",{name:"Daily planner"}).click();
   await expect(page.getByRole("heading",{name:/You have \d+ tasks? due today and \d+ overdue tasks?/})).toBeVisible();
-  await nav.getByRole("link",{name:"Ask your notes"}).click();
-  await expect(page.getByRole("heading",{name:"Ask your notes",exact:true})).toBeVisible();
+  await nav.getByRole("link",{name:"Ask your workspace"}).click();
+  await expect(page.getByRole("heading",{name:"Ask your workspace",exact:true})).toBeVisible();
   await nav.getByRole("link",{name:"Weekly recap"}).click();
   await expect(page.getByRole("heading",{name:"Weekly productivity recap"})).toBeVisible();
   await nav.getByRole("link",{name:/^Reminders/}).click();
@@ -112,12 +112,21 @@ test("notes chat cites a saved document and keeps the chat after reloading",asyn
   await page.goto("/?view=ask");
   await page.getByLabel("Your question").fill("What did Sarah say she would send me?");
   await page.getByRole("button",{name:"Send",exact:true}).click();
-  const source=page.getByRole("list",{name:"Source notes"}).getByRole("link",{name:"Orchid handover"});
+  const source=page.getByRole("list",{name:"Sources"}).getByRole("link",{name:"Orchid handover"});
   await expect(source).toBeVisible();
   await page.reload();
   await expect(source).toBeVisible();
   await source.click();
   await expect(page.getByRole("heading",{name:"Orchid handover"})).toBeVisible();
+
+  await expect(await request.post("/api/task",{headers:{Origin:baseURL},data:{data:{
+    title:"Check the Indigo prototype",owner:"Indigo Finch",
+  }}})).toBeOK();
+  await page.goto("/?view=ask");
+  await page.getByLabel("Your question").fill("Show action items assigned to Indigo Finch");
+  await page.getByRole("button",{name:"Send",exact:true}).click();
+  await page.getByRole("list",{name:"Sources"}).getByRole("link",{name:"Check the Indigo prototype"}).click();
+  await expect(page.getByRole("dialog",{name:"Action details"}).getByLabel("Assignee")).toHaveValue("Indigo Finch");
 });
 
 test("weekly recap and smart reminders reflect completion and dismissal",async({page,request,baseURL})=>{

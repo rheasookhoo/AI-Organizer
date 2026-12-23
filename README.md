@@ -8,12 +8,12 @@ A workspace that turns messy notes into short summaries and trackable action ite
 2. Read the summary, check the suggestions against their source excerpts, and edit or deselect any action before saving. Assignees and due dates are filled only when the note supplies them.
 3. Open **Action items** to see work grouped by project or category, upcoming deadlines under **Due soon**, and completed work under **Done**. You can edit suggested categories during review or from the saved action. Each extracted action links back to its note.
 4. Open **Daily planner** for overdue tasks, today’s deadlines, and up to five suggested next actions. The list updates as you complete tasks.
-5. Open **Ask your notes** to ask questions about saved notes, documents, or transcripts. Open a cited source to check the original, or pick up a conversation from **Recent chats**.
+5. Open **Ask your workspace** to ask about notes, documents, transcripts, action items, assignees, deadlines, project progress, planner priorities, weekly results, or reminders. Open a cited source or pick up a conversation from **Recent chats**.
 6. Open **Weekly recap** to see completions for the current Monday–Sunday week, all outstanding work, overdue tasks, and deadlines over the next seven days including today. **Reminders** surfaces overdue tasks, deadlines within three days, and tasks open for at least a week. Dismiss a reminder from its list. It can return when the deadline gets closer or the task stays open another week.
 
 **Saved notes** searches the original text and summaries. The app keeps uploaded originals private and links them to their saved notes. File uploads are limited to 4 MB. Document uploads accept text-based PDFs, DOCX, XLSX, CSV, Markdown, and plain text. Audio uploads accept MP3, WAV, M4A, WebM, OGG, FLAC, and AAC. Recordings stop after five minutes or when approaching the upload limit.
 
-The app sends audio to OpenRouter when you choose **Transcribe audio**, and note text and date context when you choose **Analyse note**. **Ask your notes** sends your question, recent conversation, and matching passages when a model key is configured. It shows matching excerpts when you run without a key. Document extraction, saved notes, the planner, and manual actions also work without a model key.
+The app sends audio to OpenRouter when you choose **Transcribe audio**, and note text and date context when you choose **Analyse note**. **Ask your workspace** sends the question, recent conversation, workspace summaries, and selected records and excerpts when a model key is configured. It shows workspace summaries and matching excerpts when you run without a key. Document extraction, saved notes, the planner, and manual actions also work without a model key.
 
 ## Run locally
 
