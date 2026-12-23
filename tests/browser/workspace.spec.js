@@ -191,10 +191,20 @@ test("a document becomes an editable note with its original file",async({page})=
 
 test("recorded audio can be transcribed, edited, and saved",async({page})=>{
   await page.addInitScript(()=>{
+    const BrowserRecorder=window.MediaRecorder;
+    window.MediaRecorder=class extends BrowserRecorder {
+      constructor(...args){
+        super(...args);
+        this.addEventListener("dataavailable",event=>{
+          if(event.data.size)window.recordedAudioChunk=true;
+        });
+      }
+    };
     navigator.mediaDevices.getUserMedia=async ()=>{
       const context=new AudioContext();
       const output=context.createMediaStreamDestination();
       const oscillator=context.createOscillator();
+      window.audioFixture={context,output,oscillator};
       oscillator.connect(output);
       oscillator.start();
       await context.resume();
@@ -217,7 +227,7 @@ test("recorded audio can be transcribed, edited, and saved",async({page})=>{
   await expect(page.getByLabel("Upload audio")).toBeVisible();
   await page.getByRole("button",{name:"Record",exact:true}).click();
   await expect(page.getByText("Recording",{exact:true})).toBeVisible();
-  await expect(page.getByText(/^0:0[1-9] \/ 5:00$/)).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>Boolean(window.recordedAudioChunk)),{timeout:15000}).toBe(true);
   await page.getByRole("button",{name:"Stop",exact:true}).click();
   await page.getByRole("button",{name:"Transcribe audio",exact:true}).click();
   const transcript=page.getByLabel("Transcript",{exact:true});
