@@ -18,8 +18,8 @@ function SourceLink({ source, data, nav }) {
   return <a className="plain-link" {...nav(view,{id})}><Icon size={14}/>{source.title}<ArrowUpRight size={13}/></a>;
 }
 
-export function NotesChat({ id, data, nav, navigate }) {
-  const [thread,setThread] = useState(null);
+export function NotesChat({ id, data, nav, initialThread, startChat }) {
+  const [thread,setThread] = useState(initialThread);
   const [question,setQuestion] = useState("");
   const [busy,setBusy] = useState(false);
   const [loadError,setLoadError] = useState("");
@@ -32,11 +32,14 @@ export function NotesChat({ id, data, nav, navigate }) {
 
   useEffect(() => {
     live.current = true;
-    api(id ? endpoint + "?id=" + encodeURIComponent(id) : endpoint).then(result => {
-      if (live.current) setThread(result);
-    }).catch(error => { if (live.current) setLoadError(error.message); });
-    return () => { live.current = false; };
-  },[id,retry]);
+    let current = true;
+    if (!initialThread) {
+      api(id ? endpoint + "?id=" + encodeURIComponent(id) : endpoint).then(result => {
+        if (current) setThread(result);
+      }).catch(error => { if (current) setLoadError(error.message); });
+    }
+    return () => { current = false; live.current = false; };
+  },[id,retry,initialThread]);
 
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
@@ -51,7 +54,7 @@ export function NotesChat({ id, data, nav, navigate }) {
     try {
       const turn = await api(endpoint,{ id:id || undefined,question:text });
       if (!live.current) return;
-      if (!id) navigate("ask",{ id:turn.id },false);
+      if (!id) startChat(turn,thread.conversations);
       else {
         setThread(previous => ({ ...previous,messages:[...previous.messages,...turn.messages] }));
         setQuestion("");

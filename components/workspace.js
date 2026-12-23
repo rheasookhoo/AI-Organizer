@@ -89,6 +89,7 @@ export default function Workspace() {
   const [error,setError] = useState("");
   const [message,setMessage] = useState(null);
   const [newTask,setNewTask] = useState(null);
+  const [newChat,setNewChat] = useState(null);
   const [draft,setDraft] = useState({ mode:"note" });
   const main = useRef(null);
   const latestRead = useRef(0);
@@ -125,7 +126,7 @@ export default function Workspace() {
   }, [notify,refresh]);
 
   useEffect(() => {
-    const syncRoute = () => { setRoute(getRoute()); setNewTask(null); };
+    const syncRoute = () => { setRoute(getRoute()); setNewTask(null); setNewChat(null); };
     syncRoute();
     refresh().catch(() => {});
     const onVisible = () => { if (document.visibilityState === "visible") refresh().catch(() => {}); };
@@ -153,11 +154,17 @@ export default function Workspace() {
     if (href !== window.location.pathname + window.location.search) window.history.pushState({}, "", href);
     setRoute({view,...query});
     setNewTask(null);
+    setNewChat(null);
     if (scroll) {
       const position = { top:0, left:0, behavior:"instant" };
       main.current?.scrollTo(position);
       window.scrollTo(position);
     }
+  }
+
+  function startChat(turn, conversations) {
+    navigate("ask",{ id:turn.id },false);
+    setNewChat({ messages:turn.messages,conversations:[{ id:turn.id,title:turn.title },...conversations].slice(0,40) });
   }
 
   const nav = (view, query, scroll) => ({
@@ -201,7 +208,8 @@ export default function Workspace() {
           act={act} navigate={navigate} nav={nav} addAction={source => setNewTask({ source })} notify={notify}/>}
         {data && route.view === "tasks" && <Tasks data={data} route={route} act={act} navigate={navigate} nav={nav} addAction={() => setNewTask({})}/>}
         {data && route.view === "planner" && <DailyPlanner data={data} act={act} nav={nav}/>}
-        {data && route.view === "ask" && <NotesChat key={route.id || "new"} id={route.id} data={data} nav={nav} navigate={navigate}/>}
+        {data && route.view === "ask" && <NotesChat key={route.id || "new"} id={route.id} data={data} nav={nav}
+          initialThread={newChat} startChat={startChat}/>}
         {data && route.view === "reports" && <WeeklyRecap data={data} nav={nav}/>}
         {data && route.view === "reminders" && <Reminders data={data} act={act} nav={nav}/>}
         {!data && (error ? <div className="panel"><Empty title="Could not load your workspace" icon={CircleAlert}

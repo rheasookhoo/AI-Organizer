@@ -4,7 +4,7 @@ import { after, before, test } from "node:test";
 import { createTestDatabase, find, one, rows } from "../lib/server/db.js";
 import { approvePlan, audit, dismissReminder, getOrganiser, openWorkspace, recur, reserveAnonymousAi, saveFocus, saveRecord, saveTask, taskFrom, tasksFrom, undo } from "../lib/server/store.js";
 import { analyseNote, applyReview, noteContext, persistReview, reviewFor, search, similarity } from "../lib/server/workflows.js";
-import { generate, parseModelContent } from "../lib/server/ai.js";
+import { answerWorkspace, generate, parseModelContent } from "../lib/server/ai.js";
 import { chatContext, chatThread, respondToQuestion, saveChatTurn } from "../lib/server/notes-chat.js";
 import { exportBackup, restoreBackup } from "../lib/server/backup.js";
 import { noteExtraction, noteResult, taskForm } from "../lib/validation.js";
@@ -327,6 +327,17 @@ test("configured model fallback validates output and never masks a credential er
     assert.equal(afterUnavailable.model,secondary.id);
     assert.deepEqual(calls.splice(0).map(([model])=>model),[secondary.id]);
 
+    const chatCalls=[];
+    const chat=await answerWorkspace({},settings,async (url,request)=>{
+      if(url.endsWith("/models"))return Response.json({data:[primary,secondary]});
+      const {model,provider}=JSON.parse(request.body);
+      chatCalls.push([model,provider.sort]);
+      return model===primary.id ? new Response("",{status:429}) :
+        fixture('{"status":"grounded","answer":"The plan is ready.","references":[{"source_key":"planner","excerpt":null}]}');
+    });
+    assert.equal(chat.model,secondary.id);
+    assert.deepEqual(chatCalls,[[primary.id,"latency"],[secondary.id,"latency"]]);
+
     await assert.rejects(generate({},settings,provider(()=>new Response("",{status:401}))),/rejected the API key/);
     assert.deepEqual(calls.map(([model])=>model),[primary.id]);
   }finally{
@@ -408,6 +419,25 @@ test("notes chat finds saved original text, persists follow-ups and checks citat
   assert.equal(next.notes[0].id,note.id);
   await db.tx(tx=>saveChatTurn(tx,followUp,answer));
   await assert.rejects(db.tx(tx=>saveChatTurn(tx,next,answer)),/conversation changed/);
+});
+
+test("exact planner, recap, and reminder questions use current records without calling the model",async()=>{
+  const {day}=await db.tx(getOrganiser);
+  const active=await db.tx(tx=>make(tx,"Review the speed test brief",{due_date:day}));
+  const finished=await db.tx(tx=>make(tx,"Finish the speed test checklist",{status:"completed"}));
+  const noProvider=()=>assert.fail("An exact workspace question must not call the model");
+  const context=await db.tx(tx=>chatContext(tx,null,"What should I work on today?"));
+  const plan=await respondToQuestion(context,noProvider);
+  assert.ok(plan.body.includes(active.title));
+  assert.deepEqual(plan.references,[{view:"planner",title:"Daily planner"}]);
+  const turn=await db.tx(tx=>saveChatTurn(tx,context,plan));
+
+  const week=await db.tx(tx=>chatContext(tx,turn.id,"What did we finish this week?"));
+  assert.ok((await respondToQuestion(week,noProvider)).body.includes(finished.title));
+  const reminders=await db.tx(tx=>chatContext(tx,turn.id,"Show my reminders."));
+  assert.ok((await respondToQuestion(reminders,noProvider)).body.includes(active.title));
+  const mixed=await db.tx(tx=>chatContext(tx,turn.id,"What is due today on the Orchid project?"));
+  assert.equal(mixed.quick,undefined);
 });
 
 test("workspace chat combines tasks, project progress, the planner, recap, and reminders",async()=>{

@@ -141,7 +141,7 @@ export async function POST(request, { params }) {
     if (action === "notes-chat") {
       const input = z.strictObject({ id:id.optional(), question:z.string().trim().min(1).max(2000) }).parse(raw);
       const context = await database.tx(tx => chatContext(tx,input.id,input.question));
-      if (context.eligible && context.hasData) await useAnonymousAi(database,workspace);
+      if (!context.quick && context.eligible && context.hasData) await useAnonymousAi(database,workspace);
       const response = await respondToQuestion(context);
       return json(await write(tx => saveChatTurn(tx,context,response)));
     }

@@ -135,11 +135,17 @@ test("notes chat cites a saved document and keeps the chat after reloading",asyn
   await expect(saved).toBeOK();
   await page.goto("/?view=ask");
   await page.getByLabel("Your question").fill("What did Sarah say she would send me?");
+  const threadReads=[];
+  page.on("request",request => {
+    if (request.method() === "GET" && new URL(request.url()).pathname === "/api/notes-chat") threadReads.push(request.url());
+  });
   await page.getByRole("button",{name:"Send",exact:true}).click();
   const source=page.getByRole("list",{name:"Sources"}).getByRole("link",{name:"Orchid handover"});
   await expect(source).toBeVisible();
+  expect(threadReads).toHaveLength(0);
   await page.reload();
   await expect(source).toBeVisible();
+  expect(threadReads).toHaveLength(1);
   await source.click();
   await expect(page.getByRole("heading",{name:"Orchid handover"})).toBeVisible();
 
