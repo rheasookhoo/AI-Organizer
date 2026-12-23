@@ -59,9 +59,9 @@ export function Empty({ icon: Icon = Inbox, title, children, action }) {
   </div>;
 }
 
-export function PageHead({ title, description, children }) {
+export function PageHead({ title, description, headingRef, children }) {
   return <header className="page-head">
-    <div><h1>{title}</h1>{description && <p>{description}</p>}</div>
+    <div><h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}</h1>{description && <p>{description}</p>}</div>
     {children && <div className="page-actions">{children}</div>}
   </header>;
 }

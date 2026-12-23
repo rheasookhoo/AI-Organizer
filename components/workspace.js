@@ -80,6 +80,8 @@ function getRoute() {
     view:views.has(view) ? view : "notes",
     id:views.has(view) || ["inbox","knowledge"].includes(view) ? query.get("id") : null,
     filter:query.get("filter"),
+    date:view === "planner" ? query.get("date") : null,
+    month:view === "planner" ? query.get("month") : null,
   };
 }
 
@@ -178,7 +180,7 @@ export default function Workspace() {
 
   const taskView = ["tasks","planner","reports","reminders"].includes(route.view);
   const selected = taskView && route.id ? data?.tasks.find(task => task.id === route.id) : null;
-  const query = { filter:route.filter };
+  const query = { filter:route.filter, date:route.date, month:route.month };
   const reminderCount = data?.reminders?.length || 0;
 
   return <div className="workspace-shell">
@@ -207,7 +209,8 @@ export default function Workspace() {
         {data && route.view === "notes" && <Notes data={data} noteId={route.id} draft={draft} setDraft={setDraft}
           act={act} navigate={navigate} nav={nav} addAction={source => setNewTask({ source })} notify={notify}/>}
         {data && route.view === "tasks" && <Tasks data={data} route={route} act={act} navigate={navigate} nav={nav} addAction={() => setNewTask({})}/>}
-        {data && route.view === "planner" && <DailyPlanner data={data} act={act} nav={nav}/>}
+        {data && route.view === "planner" && <DailyPlanner data={data} route={route} act={act} nav={nav}
+          addAction={dueDate=>setNewTask({dueDate})}/>}
         {data && route.view === "ask" && <NotesChat key={route.id || "new"} id={route.id} data={data} nav={nav}
           initialThread={newChat} startChat={startChat}/>}
         {data && route.view === "reports" && <WeeklyRecap data={data} nav={nav}/>}
@@ -220,7 +223,7 @@ export default function Workspace() {
       </div>
     </main>
     <MobileNavigation view={route.view} nav={nav} reminderCount={reminderCount}/>
-    {data && (selected || newTask) && <TaskDialog key={selected?.id || "new"} task={selected} source={newTask?.source} data={data}
+    {data && (selected || newTask) && <TaskDialog key={selected?.id || "new"} task={selected} source={newTask?.source} dueDate={newTask?.dueDate} data={data}
       act={act} nav={nav} close={() => { if (selected) navigate(route.view,query,false); else setNewTask(null); }}/>}
     {message && <div className="toast" data-error={message.error} role={message.error ? "alert" : "status"}>
       {message.error ? <CircleAlert size={18}/> : <Check size={18}/>}<span>{message.text}</span>

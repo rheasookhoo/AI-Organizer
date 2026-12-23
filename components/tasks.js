@@ -152,9 +152,11 @@ export function TaskRow({ task, rank, status, working, toggle, day, settings, hr
   </li>;
 }
 
-export function TaskDialog({ task, source, data, act, nav, close }) {
+export function TaskDialog({ task, source, dueDate, data, act, nav, close }) {
   const formId = useId();
-  const [form,setForm] = useState(() => cleanTask(task || { project_id:data.notes.find(note => note.id === source)?.project_id }));
+  const [form,setForm] = useState(() => cleanTask(task || {
+    project_id:data.notes.find(note => note.id === source)?.project_id, due_date:dueDate,
+  }));
   const [busy,setBusy] = useState(false);
 
   async function save(event) {

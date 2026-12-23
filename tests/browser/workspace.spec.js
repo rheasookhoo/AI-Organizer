@@ -129,6 +129,49 @@ test("daily planner updates when tasks are completed and tasks group by category
   await expect(today.getByRole("link",{name:"Submit thermodynamics assignment"})).toHaveCount(0);
 });
 
+test("the mobile planner opens calendar days and keeps the date when actions are edited",async({page,request,baseURL})=>{
+  await page.setViewportSize({width:320,height:740});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  const date="2040-02-29";
+  const task=await request.post("/api/task",{headers:{Origin:baseURL},data:{
+    data:{title:"Review the leap day schedule",due_date:date,owner:"Ari"},
+  }});
+  await expect(task).toBeOK();
+  await page.goto("/?view=planner&month=2040-01");
+  await page.getByRole("link",{name:"Next month",exact:true}).click();
+  const month=page.getByRole("table",{name:"February 2040"});
+  const previous=month.getByRole("link",{name:/28 February 2040/});
+  const leapDay=month.getByRole("link",{name:/29 February 2040.*1 open, 0 completed/});
+  await previous.focus();
+  await previous.press("ArrowRight");
+  await expect(leapDay).toBeFocused();
+  await leapDay.click();
+  await expect(page).toHaveURL(/date=2040-02-29/);
+  await expect(page.getByRole("heading",{level:1})).toContainText("29 February 2040");
+  const agenda=page.getByRole("region",{name:"Due on this day",exact:true});
+  await agenda.getByRole("link",{name:"Review the leap day schedule"}).click();
+  const details=page.getByRole("dialog",{name:"Action details"});
+  await expect(details.getByLabel("Assignee")).toHaveValue("Ari");
+  await details.getByRole("button",{name:"Close",exact:true}).click();
+  await expect(page).toHaveURL(/date=2040-02-29/);
+
+  await page.getByRole("button",{name:"Add action",exact:true}).click();
+  const create=page.getByRole("dialog",{name:"Add an action item"});
+  await expect(create.getByLabel("Due date")).toHaveValue(date);
+  await create.getByLabel("Action",{exact:true}).fill("Publish the leap day schedule");
+  await create.getByRole("button",{name:"Save action",exact:true}).click();
+  await expect(agenda.getByRole("link",{name:"Publish the leap day schedule"})).toBeVisible();
+  await agenda.getByRole("button",{name:"Mark Review the leap day schedule done"}).click();
+  await expect(page.getByRole("region",{name:"Completed",exact:true}).getByRole("link",{name:"Review the leap day schedule"})).toBeVisible();
+
+  await page.getByRole("link",{name:"Next day",exact:true}).click();
+  await expect(page.getByText("Nothing due on this day",{exact:true})).toBeVisible();
+  await page.getByRole("link",{name:"Previous day",exact:true}).click();
+  await page.getByRole("link",{name:"Calendar",exact:true}).click();
+  await expect(month.getByRole("link",{name:/29 February 2040.*1 open, 1 completed/})).toBeVisible();
+  expect(await page.getByRole("main").evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+});
+
 test("notes chat cites a saved document and keeps the chat after reloading",async({page,request,baseURL})=>{
   const saved=await request.post("/api/note",{headers:{Origin:baseURL},
     data:{data:{title:"Orchid handover",kind:"document",content:"Sarah will send the orchid invoice on Friday."}}});
