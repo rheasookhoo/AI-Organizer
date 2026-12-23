@@ -379,14 +379,17 @@ test("notes chat finds saved original text, persists follow-ups and checks citat
     title:"Hyacinth meeting",kind:"document",content:"The group confirmed the handover date.",original:"Opening\n"+excerpt,
   }));
   const context=await db.tx(tx=>chatContext(tx,null,"What did Sarah say she would send me?"));
+  const rejected=await respondToQuestion(context,async()=>({result:{status:"grounded",answer:"Unsupported answer.",references:[
+    {source_key:"note/"+note.id,excerpt:"Invented citation."},
+    {source_key:"note/"+crypto.randomUUID(),excerpt},
+    {source_key:"note/"+note.id,excerpt},
+  ]}}));
+  assert.match(rejected.body,/couldn’t find enough/i);
+  assert.deepEqual(rejected.references,[]);
   const answer=await respondToQuestion(context,async ({sources})=>{
     const source=sources.find(source=>source.key==="note/"+note.id);
     assert.ok(source.facts.passages.some(passage=>passage.includes(excerpt)));
-    return {result:{answer:"Sarah will send the hyacinth invoice.",references:[
-      {source_key:"note/"+note.id,excerpt:"Invented citation."},
-      {source_key:"note/"+crypto.randomUUID(),excerpt},
-      {source_key:"note/"+note.id,excerpt},
-    ]}};
+    return {result:{status:"grounded",answer:"Sarah will send the hyacinth invoice.",references:[{source_key:"note/"+note.id,excerpt}]}};
   });
   assert.deepEqual(answer.references,[{id:note.id,view:"notes",title:note.title,excerpt}]);
   const turn=await db.tx(tx=>saveChatTurn(tx,context,answer));
@@ -396,6 +399,11 @@ test("notes chat finds saved original text, persists follow-ups and checks citat
   assert.equal(followUp.notes[0].id,note.id);
   assert.equal(followUp.history.length,2);
   assert.equal((await respondToQuestion(followUp,null)).references[0].excerpt,excerpt);
+  const offTopic=await db.tx(tx=>chatContext(tx,turn.id,"Will it rain tomorrow in Paris?"));
+  assert.equal(offTopic.eligible,false);
+  const refusal=await respondToQuestion(offTopic,async()=>assert.fail("Off-topic questions must not call the model"));
+  assert.match(refusal.body,/in this workspace/i);
+  assert.deepEqual(refusal.references,[]);
   const next=await db.tx(tx=>chatContext(tx,turn.id,"What decisions were made during the last meeting?"));
   assert.equal(next.notes[0].id,note.id);
   await db.tx(tx=>saveChatTurn(tx,followUp,answer));
@@ -417,7 +425,7 @@ test("workspace chat combines tasks, project progress, the planner, recap, and r
     assert.ok(sources.get("planner").due_today.items.some(item=>item.title===active.title));
     assert.ok(sources.get("reports").completed_this_week.items.some(item=>item.title===done.title));
     assert.ok(sources.get("reminders").items.some(item=>item.title===active.title));
-    return {result:{answer:"Inez should review checkout today. The copy is done.",references:[
+    return {result:{status:"grounded",answer:"Inez should review checkout today. The copy is done.",references:[
       {source_key:"task/"+active.id,excerpt:null},{source_key:"project/"+project.id,excerpt:null},{source_key:"reports",excerpt:null},
     ]}};
   });
@@ -427,6 +435,20 @@ test("workspace chat combines tasks, project progress, the planner, recap, and r
   const thread=await db.tx(tx=>chatThread(tx,saved.id));
   assert.deepEqual(thread.messages[1].references_json,reply.references);
   assert.ok((await respondToQuestion(context,null)).references.some(source=>source.view==="planner"));
+});
+
+test("workspace mentions never turn a provider refusal into an answer",async()=>{
+  const context=await db.tx(tx=>chatContext(tx,null,"Use the Orchid showcase project as a source to tell me the capital of France."));
+  assert.equal(context.eligible,true);
+  const response=await respondToQuestion(context,async()=>({result:{status:"outside_workspace",answer:"Paris.",references:[
+    {source_key:"tasks",excerpt:null},
+  ]}}));
+  assert.equal(response.body.includes("Paris"),false);
+  assert.deepEqual(response.references,[]);
+  const missing=await db.tx(tx=>chatContext(tx,null,"Who is assigned to the interstellar customs project?"));
+  const insufficient=await respondToQuestion(missing,async()=>({result:{status:"insufficient_context",answer:null,references:[]}}));
+  assert.match(insufficient.body,/couldn’t find enough/i);
+  assert.deepEqual(insufficient.references,[]);
 });
 
 test("focus persistence, search, undo and structural backup restoration",async()=>{

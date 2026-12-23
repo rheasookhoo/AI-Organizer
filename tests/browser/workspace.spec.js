@@ -127,6 +127,12 @@ test("notes chat cites a saved document and keeps the chat after reloading",asyn
   await page.getByRole("button",{name:"Send",exact:true}).click();
   await page.getByRole("list",{name:"Sources"}).getByRole("link",{name:"Check the Indigo prototype"}).click();
   await expect(page.getByRole("dialog",{name:"Action details"}).getByLabel("Assignee")).toHaveValue("Indigo Finch");
+
+  await page.goto("/?view=ask");
+  await page.getByLabel("Your question").fill("What is the weather tomorrow in Paris?");
+  await page.getByRole("button",{name:"Send",exact:true}).click();
+  await expect(page.getByText("I can help with notes, action items, projects, planning, and progress in this workspace.")).toBeVisible();
+  await expect(page.getByRole("list",{name:"Sources"})).toHaveCount(0);
 });
 
 test("weekly recap and smart reminders reflect completion and dismissal",async({page,request,baseURL})=>{
