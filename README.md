@@ -1,6 +1,6 @@
 ﻿# AI Organiser
 
-A workspace that turns messy notes into short summaries and trackable action items. The live demo is a shared workspace. Visitors can open the same link to view and edit demo notes and actions. A task’s assignee is the person or team responsible for doing the work.
+A workspace that turns messy notes into short summaries and trackable action items. Anyone with the workspace link can view and edit its notes and actions. A task’s assignee is the person or team responsible for doing the work.
 
 ## Use the app
 
@@ -46,7 +46,7 @@ The Vercel project builds from the `main` branch. Production uses hosted Supabas
 1. Apply the checked-in [Supabase migration](./supabase/migrations) and provision a database login granted the `organiser_app` role.
 2. Set `ORGANISER_DB=supabase` and supply that login's transaction-pooler URL in `DATABASE_URL`. To use Supabase's private CA, set `DATABASE_SSL_CA_BASE64` to the base64-encoded PEM and omit TLS query parameters from `DATABASE_URL`. [Connect to Supabase Postgres](https://supabase.com/docs/guides/database/connecting-to-postgres)
 3. Configure the OpenRouter credentials in the server environment. For private attachments, configure `SUPABASE_URL` and `SUPABASE_SECRET_KEY` and keep the `organiser-originals` storage bucket private.
-4. Set `APP_ORIGIN` to the exact production HTTPS origin. Vercel production opens the shared demo workspace. For a private deployment with HTTP Basic access, set `APP_REQUIRE_SIGN_IN=true` and a unique `APP_ACCESS_PASSWORD` of at least 20 characters. The username is `organiser`.
+4. Set `APP_ORIGIN` to the exact production HTTPS origin. Vercel production opens a shared workspace by default. For a private deployment with HTTP Basic access, set `APP_REQUIRE_SIGN_IN=true` and a unique `APP_ACCESS_PASSWORD` of at least 20 characters. The username is `organiser`.
 
 The `/api/backup` endpoint exports the current workspace's records without binary attachments. In local or private deployments, `POST /api/restore` with `{ "confirmed": true, "backup": ... }` replaces workspace records with that backup.
 

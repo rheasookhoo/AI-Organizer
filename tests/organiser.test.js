@@ -26,8 +26,8 @@ const action=(title,extra={})=>({
 });
 const response=(summary,tasks,other={})=>noteResult.parse({summary,tasks,decisions:[],items:[],tags:["test"],...other});
 
-test("the shared demo workspace stays separate from existing records",async()=>{
-  const first="public-demo", second="1".repeat(64);
+test("the shared workspace stays separate from existing records",async()=>{
+  const first="shared-workspace", second="1".repeat(64);
   const a=fn=>db.tx(fn,true,first);
   const b=fn=>db.tx(fn,true,second);
   assert.equal((await a(getOrganiser)).notes.length,0);
@@ -43,7 +43,7 @@ test("the shared demo workspace stays separate from existing records",async()=>{
   assert.equal(Object.hasOwn(backup.data.notes[0],"workspace_key"),false);
   await a(tx=>tx.query("insert into anonymous_ai_usage (scope,day,requests) values ('all',(now() at time zone 'UTC')::date,119)"));
   await a(reserveAnonymousAi);
-  await assert.rejects(b(reserveAnonymousAi),{status:429});
+  await assert.rejects(b(reserveAnonymousAi),{status:429,message:"This workspace has reached its daily AI limit. Try again tomorrow."});
 });
 
 async function fixture(name, result) {
