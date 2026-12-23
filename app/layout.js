@@ -1,5 +1,4 @@
 ﻿import "@fontsource-variable/inter";
-import "@fontsource/instrument-serif/latin-400.css";
 import "./globals.css";
 
 export const metadata = {
