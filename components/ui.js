@@ -15,7 +15,7 @@ export function Button({ variant = "outline", size, asChild, busy = false, child
   </button>;
 }
 
-export function Modal({ open, onClose, onOpen, trigger, title, children }) {
+export function Modal({ open, onClose, onOpen, trigger, title, footer, children }) {
   return <Dialog.Root open={open} onOpenChange={value => { if (value) onOpen?.(); else onClose(); }}>
     {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
     <Dialog.Portal>
@@ -25,6 +25,7 @@ export function Modal({ open, onClose, onOpen, trigger, title, children }) {
           <Dialog.Close asChild><Button size="icon" variant="ghost" aria-label="Close"><X size={19} /></Button></Dialog.Close>
         </header>
         <div className="dialog-body">{children}</div>
+        {footer && <div className="dialog-footer form-actions">{footer}</div>}
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;

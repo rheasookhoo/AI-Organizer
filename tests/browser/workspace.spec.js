@@ -68,19 +68,33 @@ test("review only saves selected actions and leaves unsupported fields blank",as
 
 test("mobile tabs and the More sheet reach every workspace view",async({page})=>{
   await page.setViewportSize({width:390,height:664});
+  await page.emulateMedia({reducedMotion:"reduce"});
   await page.goto("/");
   const nav=page.getByRole("navigation",{name:"Main navigation"});
+  const main=page.getByRole("main");
   await expect(nav.getByRole("link")).toHaveCount(4);
-  await expect(nav).toHaveCSS("position","fixed");
   const analyse=page.getByRole("button",{name:"Analyse note",exact:true});
   await expect(analyse).toBeDisabled();
   await expect(analyse).toBeInViewport({ratio:1});
   const [actionBounds,navBounds]=await Promise.all([analyse.boundingBox(),nav.boundingBox()]);
   expect(actionBounds.y + actionBounds.height).toBeLessThanOrEqual(navBounds.y);
+  const mainBounds=await main.boundingBox();
+  expect(mainBounds.y + mainBounds.height).toBeLessThanOrEqual(navBounds.y);
   await page.getByRole("link",{name:"Saved notes",exact:true}).click();
   await expect(page.getByRole("complementary",{name:"Saved notes"})).toBeInViewport();
+  await expect.poll(() => main.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  expect((await nav.boundingBox()).y).toBe(navBounds.y);
   await nav.getByRole("link",{name:"Action items",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Action items",exact:true})).toBeVisible();
+  expect(await main.evaluate(node => node.scrollTop)).toBe(0);
+  await page.getByRole("button",{name:"Add action",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Add an action item"});
+  const save=dialog.getByRole("button",{name:"Save action",exact:true});
+  const saveBounds=await save.boundingBox();
+  await dialog.getByLabel("Details",{exact:true}).scrollIntoViewIfNeeded();
+  expect((await save.boundingBox()).y).toBe(saveBounds.y);
+  await expect(save).toBeInViewport({ratio:1});
+  await dialog.getByRole("button",{name:"Close",exact:true}).click();
   await page.getByRole("button",{name:/^Due soon\b/}).click();
   await expect(page.getByText("Overdue items and deadlines in the next 7 days")).toBeVisible();
   await nav.getByRole("link",{name:"Daily planner"}).click();

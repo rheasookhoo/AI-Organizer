@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, AudioLines, Check, ChevronRight, FileText, ListTodo, Plus, Search } from "lucide-react";
 import { api } from "./client.js";
 import { Composer } from "./capture.js";
@@ -140,6 +140,7 @@ function NoteDetail({ id, data, act, nav, navigate, addAction, notify }) {
 }
 
 function EditNote({ note, act, close, reload }) {
+  const formId = useId();
   const [title,setTitle] = useState(note.title);
   const [content,setContent] = useState(note.content);
   const [busy,setBusy] = useState(false);
@@ -153,12 +154,14 @@ function EditNote({ note, act, close, reload }) {
       close();
     } catch {} finally { setBusy(false); }
   }
-  return <Modal open title="Edit note" onClose={close}>
-    <form className="form-stack" onSubmit={submit}>
+  return <Modal open title="Edit note" onClose={close} footer={<>
+    <Button onClick={close}>Cancel</Button>
+    <Button form={formId} type="submit" variant="primary" busy={busy}
+      disabled={!title.trim() || !content.trim() || content.length > 32000}>Save changes</Button>
+  </>}>
+    <form id={formId} className="form-stack" onSubmit={submit}>
       <Field label="Title"><input value={title} required maxLength={180} onChange={event => setTitle(event.target.value)}/></Field>
       <Field label="Text to analyse"><textarea value={content} required maxLength={32000} rows={11} onChange={event => setContent(event.target.value)}/></Field>
-      <div className="form-actions"><Button onClick={close}>Cancel</Button><Button type="submit" variant="primary" busy={busy}
-        disabled={!title.trim() || !content.trim() || content.length > 32000}>Save changes</Button></div>
     </form>
   </Modal>;
 }

@@ -90,6 +90,7 @@ export default function Workspace() {
   const [message,setMessage] = useState(null);
   const [newTask,setNewTask] = useState(null);
   const [draft,setDraft] = useState({ mode:"note" });
+  const main = useRef(null);
   const latestRead = useRef(0);
   const dismissTimer = useRef(null);
 
@@ -152,7 +153,11 @@ export default function Workspace() {
     if (href !== window.location.pathname + window.location.search) window.history.pushState({}, "", href);
     setRoute({view,...query});
     setNewTask(null);
-    if (scroll) window.scrollTo({ top:0, left:0, behavior:"instant" });
+    if (scroll) {
+      const position = { top:0, left:0, behavior:"instant" };
+      main.current?.scrollTo(position);
+      window.scrollTo(position);
+    }
   }
 
   const nav = (view, query, scroll) => ({
@@ -190,7 +195,7 @@ export default function Workspace() {
         <CalendarDays size={17}/><time dateTime={day}>{dateLabel(day,data.settings,{ weekday:"long", day:"numeric", month:"short" })}</time>
       </div>}
     </header>
-    <main id="main" className="main-content" tabIndex={-1}>
+    <main id="main" className="main-content" tabIndex={-1} ref={main}>
       <div className="view-content" key={route.view}>
         {data && route.view === "notes" && <Notes data={data} noteId={route.id} draft={draft} setDraft={setDraft}
           act={act} navigate={navigate} nav={nav} addAction={source => setNewTask({ source })} notify={notify}/>}

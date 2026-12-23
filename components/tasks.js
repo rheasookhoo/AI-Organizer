@@ -153,6 +153,7 @@ export function TaskRow({ task, rank, status, working, toggle, day, settings, hr
 }
 
 export function TaskDialog({ task, source, data, act, nav, close }) {
+  const formId = useId();
   const [form,setForm] = useState(() => cleanTask(task || { project_id:data.notes.find(note => note.id === source)?.project_id }));
   const [busy,setBusy] = useState(false);
 
@@ -172,8 +173,11 @@ export function TaskDialog({ task, source, data, act, nav, close }) {
     catch {} finally { setBusy(false); }
   }
 
-  return <Modal open title={task ? "Action details" : "Add an action item"} onClose={close}>
-    <form className="form-stack" onSubmit={save}>
+  return <Modal open title={task ? "Action details" : "Add an action item"} onClose={close} footer={<>
+    {task && <Button variant="ghost" onClick={remove} disabled={busy}>Delete action</Button>}
+    <Button form={formId} variant="primary" type="submit" busy={busy} disabled={!form.title.trim()}>Save action</Button>
+  </>}>
+    <form id={formId} className="form-stack" onSubmit={save}>
       <RecordAttribution attribution={data.attribution}/>
       <ActionFields value={form} change={setForm} projects={data.projects} showStatus/>
       {task?.sources.length > 0 && <div className="source-list">
@@ -183,10 +187,6 @@ export function TaskDialog({ task, source, data, act, nav, close }) {
           {item.excerpt && <blockquote>{item.excerpt}</blockquote>}
         </div>)}
       </div>}
-      <div className="form-actions">
-        {task && <Button variant="ghost" onClick={remove} disabled={busy}>Delete action</Button>}
-        <Button variant="primary" type="submit" busy={busy} disabled={!form.title.trim()}>Save action</Button>
-      </div>
     </form>
   </Modal>;
 }

@@ -5,7 +5,12 @@ export const viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f1f1f1",
+  interactiveWidget: "resizes-content",
+  colorScheme: "light dark",
+  themeColor: [
+    { media:"(prefers-color-scheme: light)", color:"#f1f1f1" },
+    { media:"(prefers-color-scheme: dark)", color:"#151515" },
+  ],
 };
 
 export const metadata = {
