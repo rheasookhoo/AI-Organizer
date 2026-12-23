@@ -129,7 +129,7 @@ test("daily planner updates when tasks are completed and tasks group by category
   await expect(today.getByRole("link",{name:"Submit thermodynamics assignment"})).toHaveCount(0);
 });
 
-test("the mobile planner opens calendar days and keeps the date when actions are edited",async({page,request,baseURL})=>{
+test("the mobile calendar switches views and keeps the date when actions are edited",async({page,request,baseURL})=>{
   await page.setViewportSize({width:320,height:740});
   await page.emulateMedia({reducedMotion:"reduce"});
   const date="2040-02-29";
@@ -140,6 +140,12 @@ test("the mobile planner opens calendar days and keeps the date when actions are
   await page.goto("/?view=planner&month=2040-01");
   await page.getByRole("link",{name:"Next month",exact:true}).click();
   const month=page.getByRole("table",{name:"February 2040"});
+  await month.getByRole("link",{name:"Review the leap day schedule",exact:true}).click();
+  const details=page.getByRole("dialog",{name:"Action details"});
+  await expect(details.getByLabel("Assignee")).toHaveValue("Ari");
+  await details.getByRole("button",{name:"Close",exact:true}).click();
+  await expect(month).toBeVisible();
+
   const previous=month.getByRole("link",{name:/28 February 2040/});
   const leapDay=month.getByRole("link",{name:/29 February 2040.*1 open, 0 completed/});
   await previous.focus();
@@ -147,10 +153,9 @@ test("the mobile planner opens calendar days and keeps the date when actions are
   await expect(leapDay).toBeFocused();
   await leapDay.click();
   await expect(page).toHaveURL(/date=2040-02-29/);
-  await expect(page.getByRole("heading",{level:1})).toContainText("29 February 2040");
+  await expect(page.getByRole("heading",{name:/29 February 2040/})).toBeVisible();
   const agenda=page.getByRole("region",{name:"Due on this day",exact:true});
   await agenda.getByRole("link",{name:"Review the leap day schedule"}).click();
-  const details=page.getByRole("dialog",{name:"Action details"});
   await expect(details.getByLabel("Assignee")).toHaveValue("Ari");
   await details.getByRole("button",{name:"Close",exact:true}).click();
   await expect(page).toHaveURL(/date=2040-02-29/);
@@ -167,7 +172,11 @@ test("the mobile planner opens calendar days and keeps the date when actions are
   await page.getByRole("link",{name:"Next day",exact:true}).click();
   await expect(page.getByText("Nothing due on this day",{exact:true})).toBeVisible();
   await page.getByRole("link",{name:"Previous day",exact:true}).click();
-  await page.getByRole("link",{name:"Calendar",exact:true}).click();
+  const calendarViews=page.getByRole("navigation",{name:"Calendar views"});
+  await calendarViews.getByRole("link",{name:"Week",exact:true}).click();
+  await expect(page.getByRole("group",{name:"Weekly deadlines"}).getByRole("link",{name:"Publish the leap day schedule"})).toBeVisible();
+  await expect(page.getByRole("group",{name:"Days this week"}).getByRole("link",{name:/29 February 2040/})).toBeVisible();
+  await calendarViews.getByRole("link",{name:"Month",exact:true}).click();
   await expect(month.getByRole("link",{name:/29 February 2040.*1 open, 1 completed/})).toBeVisible();
   expect(await page.getByRole("main").evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
 });

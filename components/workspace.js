@@ -82,6 +82,7 @@ function getRoute() {
     filter:query.get("filter"),
     date:view === "planner" ? query.get("date") : null,
     month:view === "planner" ? query.get("month") : null,
+    mode:view === "planner" ? query.get("mode") : null,
   };
 }
 
@@ -180,7 +181,7 @@ export default function Workspace() {
 
   const taskView = ["tasks","planner","reports","reminders"].includes(route.view);
   const selected = taskView && route.id ? data?.tasks.find(task => task.id === route.id) : null;
-  const query = { filter:route.filter, date:route.date, month:route.month };
+  const query = { filter:route.filter, date:route.date, month:route.month, mode:route.mode };
   const reminderCount = data?.reminders?.length || 0;
 
   return <div className="workspace-shell">
