@@ -1,6 +1,13 @@
 ﻿import "@fontsource-variable/inter";
 import "./globals.css";
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#f3f3f3",
+};
+
 export const metadata = {
   title: "AI Organiser",
   description: "Summarise messy notes and organise their action items.",

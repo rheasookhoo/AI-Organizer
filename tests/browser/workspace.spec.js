@@ -66,11 +66,12 @@ test("review only saves selected actions and leaves unsupported fields blank",as
   await expect(details.getByText("Ari will verify the sharing permissions on the client brand files.",{exact:true})).toBeVisible();
 });
 
-test("mobile workspace has the planner and notes chat alongside the existing views",async({page})=>{
+test("mobile tabs and the More sheet reach every workspace view",async({page})=>{
   await page.setViewportSize({width:375,height:800});
   await page.goto("/");
   const nav=page.getByRole("navigation",{name:"Main navigation"});
-  await expect(nav.getByRole("link")).toHaveCount(6);
+  await expect(nav.getByRole("link")).toHaveCount(4);
+  await expect(nav).toHaveCSS("position","fixed");
   await expect(page.getByRole("button",{name:"Analyse note",exact:true})).toBeDisabled();
   await page.getByRole("link",{name:"Saved notes",exact:true}).click();
   await expect(page.getByRole("complementary",{name:"Saved notes"})).toBeInViewport();
@@ -82,10 +83,15 @@ test("mobile workspace has the planner and notes chat alongside the existing vie
   await expect(page.getByRole("heading",{name:/You have \d+ tasks? due today and \d+ overdue tasks?/})).toBeVisible();
   await nav.getByRole("link",{name:"Ask your workspace"}).click();
   await expect(page.getByRole("heading",{name:"Ask your workspace",exact:true})).toBeVisible();
-  await nav.getByRole("link",{name:"Weekly recap"}).click();
+  await nav.getByRole("button",{name:"More",exact:true}).click();
+  const more=page.getByRole("dialog",{name:"More",exact:true});
+  await more.getByRole("link",{name:"Weekly recap",exact:true}).click();
+  await expect(more).toHaveCount(0);
   await expect(page.getByRole("heading",{name:"Weekly recap"})).toBeVisible();
-  await nav.getByRole("link",{name:/^Reminders/}).click();
+  await nav.getByRole("button",{name:"More",exact:true}).click();
+  await more.getByRole("link",{name:/^Reminders/}).click();
   await expect(page.getByRole("heading",{name:"Reminders",exact:true})).toBeVisible();
+  await expect(nav.getByRole("button",{name:"More",exact:true})).toHaveAttribute("aria-current","page");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 

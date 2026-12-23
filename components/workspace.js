@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, CalendarDays, ChartNoAxesColumn, Check, CircleAlert, ListTodo, MessageCircle, NotebookPen, UserRound, X } from "lucide-react";
+import { Bell, CalendarDays, ChartNoAxesColumn, Check, ChevronRight, CircleAlert, Ellipsis, ListTodo, MessageCircle, NotebookPen, UserRound, X } from "lucide-react";
 import { dateLabel, localDate } from "@/lib/domain";
 import { api, recordHref } from "./client.js";
 import { DailyPlanner } from "./daily-planner.js";
@@ -9,21 +9,69 @@ import { Notes } from "./inbox.js";
 import { NotesChat } from "./notes-chat.js";
 import { Reminders, WeeklyRecap } from "./productivity.js";
 import { TaskDialog, Tasks } from "./tasks.js";
-import { Button, Empty } from "./ui.js";
+import { Button, Empty, Modal } from "./ui.js";
 
 const navigation = [
   { label:"Workspace", links:[
-    { key:"notes", label:"Notes", icon:NotebookPen },
-    { key:"tasks", label:"Action items", icon:ListTodo },
-    { key:"ask", label:"Ask your workspace", icon:MessageCircle },
+    { key:"notes", label:"Notes", short:"Notes", icon:NotebookPen },
+    { key:"tasks", label:"Action items", short:"Actions", icon:ListTodo },
+    { key:"ask", label:"Ask your workspace", short:"Ask", icon:MessageCircle },
   ] },
   { label:"Planning", links:[
-    { key:"planner", label:"Daily planner", icon:CalendarDays },
+    { key:"planner", label:"Daily planner", short:"Planner", icon:CalendarDays },
     { key:"reports", label:"Weekly recap", icon:ChartNoAxesColumn },
     { key:"reminders", label:"Reminders", icon:Bell },
   ] },
 ];
-const views = new Set(navigation.flatMap(group => group.links.map(link => link.key)));
+const destinations = navigation.flatMap(group => group.links);
+const views = new Set(destinations.map(link => link.key));
+const tabs = destinations.filter(link=>link.short);
+const extraViews = destinations.filter(link=>!link.short);
+
+function MobileNavigation({ view, nav, reminderCount }) {
+  const [open,setOpen] = useState(false);
+  const extraActive = extraViews.some(link => link.key === view);
+  const close = () => setOpen(false);
+
+  useEffect(() => {
+    const narrow = window.matchMedia("(max-width: 760px)");
+    const closeOnResize = event => { if (!event.matches) setOpen(false); };
+    const closeOnHistory = () => setOpen(false);
+    narrow.addEventListener("change",closeOnResize);
+    window.addEventListener("popstate",closeOnHistory);
+    return () => {
+      narrow.removeEventListener("change",closeOnResize);
+      window.removeEventListener("popstate",closeOnHistory);
+    };
+  },[]);
+
+  return <nav className="mobile-tabs" aria-label="Main navigation">
+    {tabs.map(({key,label,short,icon:Icon}) => <a key={key} className="mobile-tab" {...nav(key)}
+      aria-label={label} aria-current={view === key ? "page" : undefined}>
+      <span className="mobile-tab-icon"><Icon size={20} aria-hidden="true"/></span><span>{short}</span>
+    </a>)}
+    <Modal open={open} onClose={close} onOpen={()=>setOpen(true)} title="More" trigger={
+      <button type="button" className="mobile-tab" aria-current={extraActive ? "page" : undefined}>
+        <span className="mobile-tab-icon"><Ellipsis size={22} aria-hidden="true"/>
+          {reminderCount > 0 && <span className="mobile-tab-dot" aria-hidden="true"/>}
+        </span><span>More</span>
+      </button>
+    }>
+      <ul className="more-links" aria-label="More destinations">
+        {extraViews.map(({key,label,icon:Icon}) => {
+          const link = nav(key);
+          return <li key={key}><a href={link.href} aria-current={view === key ? "page" : undefined} onClick={event=>{
+            link.onClick(event);
+            if (event.defaultPrevented) close();
+          }}><Icon size={21} aria-hidden="true"/><span>{label}</span>
+            {key === "reminders" && reminderCount > 0 && <small aria-label={reminderCount+" active reminders"}>{reminderCount}</small>}
+            <ChevronRight size={16} aria-hidden="true"/>
+          </a></li>;
+        })}
+      </ul>
+    </Modal>
+  </nav>;
+}
 
 function getRoute() {
   const query = new URLSearchParams(window.location.search);
@@ -156,6 +204,7 @@ export default function Workspace() {
       {taskView && route.id && data && !selected &&
         <div className="notice">This action item is no longer available. <a {...nav(route.view,query)}>Close</a></div>}
     </main>
+    <MobileNavigation view={route.view} nav={nav} reminderCount={reminderCount}/>
     {data && (selected || newTask) && <TaskDialog key={selected?.id || "new"} task={selected} source={newTask?.source} data={data}
       act={act} nav={nav} close={() => { if (selected) navigate(route.view,query,false); else setNewTask(null); }}/>}
     {message && <div className="toast" data-error={message.error} role={message.error ? "alert" : "status"}>

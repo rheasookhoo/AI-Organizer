@@ -15,8 +15,9 @@ export function Button({ variant = "outline", size, asChild, busy = false, child
   </button>;
 }
 
-export function Modal({ open, onClose, title, children }) {
-  return <Dialog.Root open={open} onOpenChange={value => { if (!value) onClose(); }}>
+export function Modal({ open, onClose, onOpen, trigger, title, children }) {
+  return <Dialog.Root open={open} onOpenChange={value => { if (value) onOpen?.(); else onClose(); }}>
+    {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
     <Dialog.Portal>
       <Dialog.Overlay className="dialog-overlay" />
       <Dialog.Content className="dialog-content" aria-describedby={undefined}>
