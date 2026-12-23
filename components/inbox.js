@@ -46,10 +46,12 @@ function NoteList({ data, noteId, nav }) {
   const searching = term && result?.term !== term;
   const searchError = term && result?.term === term && result.error;
   const visible = term ? data.notes.filter(note => !searching && result?.ids?.has(note.id)) : data.notes;
-  return <aside id="saved-notes" className="note-list" aria-labelledby="notes-heading" tabIndex={-1}>
-    <div className="panel-heading"><h2 id="notes-heading">Saved notes</h2><small>{data.notes.length}</small></div>
-    {data.notes.length > 0 && <label className="search-input"><Search size={16}/><input aria-label="Search notes" placeholder="Search notes…" type="search"
-      maxLength={200} value={query} onChange={event => setQuery(event.target.value)}/></label>}
+  return <aside id="saved-notes" className="panel note-list" aria-labelledby="notes-heading" tabIndex={-1}>
+    <header className="note-list-header">
+      <div className="panel-heading"><h2 id="notes-heading">Saved notes</h2><small>{data.notes.length}</small></div>
+      {data.notes.length > 0 && <label className="search-input"><Search size={16}/><input aria-label="Search notes" placeholder="Search notes…" type="search"
+        maxLength={200} value={query} onChange={event => setQuery(event.target.value)}/></label>}
+    </header>
     {searching ? <p className="list-message" role="status">Searching…</p>
       : searchError ? <p className="list-message" role="alert">{searchError}</p>
       : !visible.length ? <p className="list-message">{term ? "No notes match this search." : "Notes you save will appear here."}</p>

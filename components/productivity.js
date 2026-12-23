@@ -18,20 +18,22 @@ export function WeeklyRecap({ data, nav }) {
 
   return <>
     <PageHead title="Weekly recap" description={dateRange}/>
-    <div className="panel recap-overview" role="group" aria-label="Weekly totals">
-      <a className="recap-total" href="#recap-completed"><strong>{recap.completed.length}</strong><span>Completed this week</span></a>
-      <a className="recap-total" {...nav("tasks")}><strong>{recap.outstanding}</strong><span>Outstanding now</span></a>
-      <a className="recap-total" href="#recap-overdue"><strong>{recap.overdue.length}</strong><span>Overdue</span></a>
-      <a className="recap-total" href="#recap-upcoming"><strong>{recap.upcoming.length}</strong><span>Due in the next 7 days</span></a>
-    </div>
-    <div className="panel grouped-panel">
-      {sections.map(({ key,title,icon:Icon,items,empty }) => <section className="recap-section" key={key} id={"recap-" + key} aria-label={title} tabIndex={-1}>
-        <header className="panel-heading"><Icon size={17}/><h2>{title}</h2></header>
-        {items.length ? <ul className="productivity-list">{items.map(task => <li key={task.id}>
-          <a className="action-title" {...nav("reports",{ id:task.id },false)}>{task.title}</a>
-          <small>{key === "completed" ? dateLabel(task.completed_at,settings) : task.due_date === day ? "Due today" : dateLabel(task.due_date,settings)}</small>
-        </li>)}</ul> : <p className="panel-body muted">{empty}</p>}
-      </section>)}
+    <div className="recap-layout">
+      <div className="panel recap-overview" role="group" aria-label="Weekly totals">
+        <a className="recap-total" href="#recap-completed"><strong>{recap.completed.length}</strong><span>Completed this week</span></a>
+        <a className="recap-total" {...nav("tasks")}><strong>{recap.outstanding}</strong><span>Outstanding now</span></a>
+        <a className="recap-total" href="#recap-overdue"><strong>{recap.overdue.length}</strong><span>Overdue</span></a>
+        <a className="recap-total" href="#recap-upcoming"><strong>{recap.upcoming.length}</strong><span>Due in the next 7 days</span></a>
+      </div>
+      <div className="panel grouped-panel">
+        {sections.map(({ key,title,icon:Icon,items,empty }) => <section className="recap-section" key={key} id={"recap-" + key} aria-label={title} tabIndex={-1}>
+          <header className="panel-heading"><Icon size={17}/><h2>{title}</h2></header>
+          {items.length ? <ul className="productivity-list">{items.map(task => <li key={task.id}>
+            <a className="action-title" {...nav("reports",{ id:task.id },false)}>{task.title}</a>
+            <small>{key === "completed" ? dateLabel(task.completed_at,settings) : task.due_date === day ? "Due today" : dateLabel(task.due_date,settings)}</small>
+          </li>)}</ul> : <p className="panel-body muted">{empty}</p>}
+        </section>)}
+      </div>
     </div>
   </>;
 }
@@ -66,7 +68,7 @@ export function Reminders({ data, act, nav }) {
     <PageHead title="Reminders">
       <Button asChild><a {...nav("tasks")}>View action items<ArrowUpRight size={16}/></a></Button>
     </PageHead>
-    <section className="panel grouped-panel" aria-label="Current reminders">
+    <section className="panel grouped-panel reminder-board" aria-label="Current reminders">
       {groups.size ? [...groups].map(([kind,items]) => <section className="reminder-group" key={kind} aria-label={reminderTitles[kind]}>
         <header className="panel-heading">
           <span className="section-icon" data-tone={kind === "overdue" ? "danger" : kind === "stale" ? "neutral" : "warning"}>
