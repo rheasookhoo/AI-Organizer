@@ -88,7 +88,10 @@ export function Tasks({ data, route, act, navigate, nav, addAction }) {
             onClick={() => navigate("tasks",{ filter:key },false)}>{label}<span>{filtered[key].length}</span></button>)}
         </div>
         {tasks.length > 0 && <div className="action-tools">
-          <label className="group-control"><input type="checkbox" checked={grouped} onChange={event => setGrouped(event.target.checked)}/> Group by project or category</label>
+          <label className="group-control">
+            <input className="sr-only" type="checkbox" checked={grouped} onChange={event => setGrouped(event.target.checked)}/>
+            <span className="switch-track" aria-hidden="true"/> Group by project or category
+          </label>
           <label className="search-input"><Search size={17}/>
           <input type="search" aria-label="Search action items" placeholder="Search action items…" value={search} onChange={event => setSearch(event.target.value)}/>
           </label>

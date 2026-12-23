@@ -67,12 +67,16 @@ test("review only saves selected actions and leaves unsupported fields blank",as
 });
 
 test("mobile tabs and the More sheet reach every workspace view",async({page})=>{
-  await page.setViewportSize({width:375,height:800});
+  await page.setViewportSize({width:390,height:664});
   await page.goto("/");
   const nav=page.getByRole("navigation",{name:"Main navigation"});
   await expect(nav.getByRole("link")).toHaveCount(4);
   await expect(nav).toHaveCSS("position","fixed");
-  await expect(page.getByRole("button",{name:"Analyse note",exact:true})).toBeDisabled();
+  const analyse=page.getByRole("button",{name:"Analyse note",exact:true});
+  await expect(analyse).toBeDisabled();
+  await expect(analyse).toBeInViewport({ratio:1});
+  const [actionBounds,navBounds]=await Promise.all([analyse.boundingBox(),nav.boundingBox()]);
+  expect(actionBounds.y + actionBounds.height).toBeLessThanOrEqual(navBounds.y);
   await page.getByRole("link",{name:"Saved notes",exact:true}).click();
   await expect(page.getByRole("complementary",{name:"Saved notes"})).toBeInViewport();
   await nav.getByRole("link",{name:"Action items",exact:true}).click();
@@ -92,7 +96,7 @@ test("mobile tabs and the More sheet reach every workspace view",async({page})=>
   await more.getByRole("link",{name:/^Reminders/}).click();
   await expect(page.getByRole("heading",{name:"Reminders",exact:true})).toBeVisible();
   await expect(nav.getByRole("button",{name:"More",exact:true})).toHaveAttribute("aria-current","page");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 test("daily planner updates when tasks are completed and tasks group by category",async({page,request,baseURL})=>{

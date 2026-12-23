@@ -18,14 +18,14 @@ export function WeeklyRecap({ data, nav }) {
 
   return <>
     <PageHead title="Weekly recap" description={dateRange}/>
-    <div className="recap-overview" aria-label="Weekly totals">
-      <a className="panel recap-total" href="#recap-completed"><strong>{recap.completed.length}</strong><span>Completed this week</span></a>
-      <a className="panel recap-total" {...nav("tasks")}><strong>{recap.outstanding}</strong><span>Outstanding now</span></a>
-      <a className="panel recap-total" href="#recap-overdue"><strong>{recap.overdue.length}</strong><span>Overdue</span></a>
-      <a className="panel recap-total" href="#recap-upcoming"><strong>{recap.upcoming.length}</strong><span>Due in the next 7 days</span></a>
+    <div className="panel recap-overview" role="group" aria-label="Weekly totals">
+      <a className="recap-total" href="#recap-completed"><strong>{recap.completed.length}</strong><span>Completed this week</span></a>
+      <a className="recap-total" {...nav("tasks")}><strong>{recap.outstanding}</strong><span>Outstanding now</span></a>
+      <a className="recap-total" href="#recap-overdue"><strong>{recap.overdue.length}</strong><span>Overdue</span></a>
+      <a className="recap-total" href="#recap-upcoming"><strong>{recap.upcoming.length}</strong><span>Due in the next 7 days</span></a>
     </div>
-    <div className="recap-details">
-      {sections.map(({ key,title,icon:Icon,items,empty }) => <section className="panel recap-section" key={key} id={"recap-" + key} aria-label={title}>
+    <div className="panel grouped-panel">
+      {sections.map(({ key,title,icon:Icon,items,empty }) => <section className="recap-section" key={key} id={"recap-" + key} aria-label={title} tabIndex={-1}>
         <header className="panel-heading"><Icon size={17}/><h2>{title}</h2></header>
         {items.length ? <ul className="productivity-list">{items.map(task => <li key={task.id}>
           <a className="action-title" {...nav("reports",{ id:task.id },false)}>{task.title}</a>
@@ -66,8 +66,8 @@ export function Reminders({ data, act, nav }) {
     <PageHead title="Reminders">
       <Button asChild><a {...nav("tasks")}>View action items<ArrowUpRight size={16}/></a></Button>
     </PageHead>
-    <section className="reminders-groups" aria-label="Current reminders">
-      {groups.size ? [...groups].map(([kind,items]) => <section className="panel reminder-group" key={kind} aria-label={reminderTitles[kind]}>
+    <section className="panel grouped-panel" aria-label="Current reminders">
+      {groups.size ? [...groups].map(([kind,items]) => <section className="reminder-group" key={kind} aria-label={reminderTitles[kind]}>
         <header className="panel-heading">
           <span className="section-icon" data-tone={kind === "overdue" ? "danger" : kind === "stale" ? "neutral" : "warning"}>
             {kind === "stale" || kind === "overdue" ? <Clock size={18}/> : <CalendarDays size={18}/>}
@@ -82,9 +82,9 @@ export function Reminders({ data, act, nav }) {
           <Button variant="ghost" size="icon" title="Dismiss reminder" aria-label={"Dismiss reminder for " + reminder.title}
             disabled={working.has(reminder.key)} onClick={() => dismiss(reminder)}><X size={18}/></Button>
         </li>)}</ul>
-      </section>) : <div className="panel"><Empty title="No current reminders" icon={Bell}>
+      </section>) : <Empty title="No current reminders" icon={Bell}>
         Overdue tasks, deadlines within three days, and tasks open for at least a week will appear here.
-      </Empty></div>}
+      </Empty>}
     </section>
   </>;
 }

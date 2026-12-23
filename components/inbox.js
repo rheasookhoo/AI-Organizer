@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, AudioLines, Check, ChevronRight, FileText, ListTodo, Plus, Search } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, AudioLines, Check, ChevronRight, FileText, ListTodo, Plus, Search } from "lucide-react";
 import { api } from "./client.js";
 import { Composer } from "./capture.js";
 import { ActionFields, cleanTask } from "./tasks.js";
@@ -13,7 +13,8 @@ const stateLabel = { captured:"Unanalysed", review:"Review ready", processed:"Sa
 export function Notes({ data, noteId, draft, setDraft, act, navigate, nav, addAction, notify }) {
   return <>
     <PageHead title="Notes">
-      {noteId && <Button variant="primary" onClick={() => navigate("notes")}><Plus size={17}/> New note</Button>}
+      {noteId ? <Button variant="primary" onClick={() => navigate("notes")}><Plus size={17}/> New note</Button>
+        : <a className="mobile-notes-link" href="#saved-notes">Saved notes<ArrowDown size={15}/></a>}
     </PageHead>
     <div className="notes-layout">
       <div className="note-main">
@@ -45,7 +46,7 @@ function NoteList({ data, noteId, nav }) {
   const searching = term && result?.term !== term;
   const searchError = term && result?.term === term && result.error;
   const visible = term ? data.notes.filter(note => !searching && result?.ids?.has(note.id)) : data.notes;
-  return <aside id="saved-notes" className="panel note-list" aria-labelledby="notes-heading">
+  return <aside id="saved-notes" className="note-list" aria-labelledby="notes-heading" tabIndex={-1}>
     <div className="panel-heading"><h2 id="notes-heading">Saved notes</h2><small>{data.notes.length}</small></div>
     {data.notes.length > 0 && <label className="search-input"><Search size={16}/><input aria-label="Search notes" placeholder="Search notes…" type="search"
       maxLength={200} value={query} onChange={event => setQuery(event.target.value)}/></label>}

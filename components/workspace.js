@@ -152,7 +152,7 @@ export default function Workspace() {
     if (href !== window.location.pathname + window.location.search) window.history.pushState({}, "", href);
     setRoute({view,...query});
     setNewTask(null);
-    if (scroll) window.scrollTo(0,0);
+    if (scroll) window.scrollTo({ top:0, left:0, behavior:"instant" });
   }
 
   const nav = (view, query, scroll) => ({
@@ -174,8 +174,8 @@ export default function Workspace() {
     <header className="workspace-sidebar">
       <div className="workspace-identity">
         <a className="brand" aria-label="AI Organiser" {...nav("notes")}><span className="brand-mark" aria-hidden="true"/>Organiser</a>
-        {data?.shared && <p className="workspace-owner">Shared demo · Anyone can edit</p>}
-        {data?.attribution && <div className="workspace-owner"><UserRound size={14}/><span>{data.attribution.owner} · Workspace owner</span></div>}
+        {data?.shared ? <p className="workspace-owner">Shared demo · Anyone can edit</p>
+          : data?.attribution && <div className="workspace-owner"><UserRound size={14}/><span>{data.attribution.owner} · Workspace owner</span></div>}
       </div>
       <nav className="primary-nav" aria-label="Main navigation">
         {navigation.map(group => <div className="nav-group" key={group.label}>
@@ -191,18 +191,20 @@ export default function Workspace() {
       </div>}
     </header>
     <main id="main" className="main-content" tabIndex={-1}>
-      {data && route.view === "notes" && <Notes data={data} noteId={route.id} draft={draft} setDraft={setDraft}
-        act={act} navigate={navigate} nav={nav} addAction={source => setNewTask({ source })} notify={notify}/>}
-      {data && route.view === "tasks" && <Tasks data={data} route={route} act={act} navigate={navigate} nav={nav} addAction={() => setNewTask({})}/>}
-      {data && route.view === "planner" && <DailyPlanner data={data} act={act} nav={nav}/>}
-      {data && route.view === "ask" && <NotesChat key={route.id || "new"} id={route.id} data={data} nav={nav} navigate={navigate}/>}
-      {data && route.view === "reports" && <WeeklyRecap data={data} nav={nav}/>}
-      {data && route.view === "reminders" && <Reminders data={data} act={act} nav={nav}/>}
-      {!data && (error ? <div className="panel"><Empty title="Could not load your workspace" icon={CircleAlert}
-            action={<Button onClick={() => refresh().catch(() => {})}>Try again</Button>}>{error}</Empty></div>
-          : <div className="skeleton" role="status" aria-label="Loading workspace"/>)}
-      {taskView && route.id && data && !selected &&
-        <div className="notice">This action item is no longer available. <a {...nav(route.view,query)}>Close</a></div>}
+      <div className="view-content" key={route.view}>
+        {data && route.view === "notes" && <Notes data={data} noteId={route.id} draft={draft} setDraft={setDraft}
+          act={act} navigate={navigate} nav={nav} addAction={source => setNewTask({ source })} notify={notify}/>}
+        {data && route.view === "tasks" && <Tasks data={data} route={route} act={act} navigate={navigate} nav={nav} addAction={() => setNewTask({})}/>}
+        {data && route.view === "planner" && <DailyPlanner data={data} act={act} nav={nav}/>}
+        {data && route.view === "ask" && <NotesChat key={route.id || "new"} id={route.id} data={data} nav={nav} navigate={navigate}/>}
+        {data && route.view === "reports" && <WeeklyRecap data={data} nav={nav}/>}
+        {data && route.view === "reminders" && <Reminders data={data} act={act} nav={nav}/>}
+        {!data && (error ? <div className="panel"><Empty title="Could not load your workspace" icon={CircleAlert}
+              action={<Button onClick={() => refresh().catch(() => {})}>Try again</Button>}>{error}</Empty></div>
+            : <div className="skeleton" role="status" aria-label="Loading workspace"/>)}
+        {taskView && route.id && data && !selected &&
+          <div className="notice">This action item is no longer available. <a {...nav(route.view,query)}>Close</a></div>}
+      </div>
     </main>
     <MobileNavigation view={route.view} nav={nav} reminderCount={reminderCount}/>
     {data && (selected || newTask) && <TaskDialog key={selected?.id || "new"} task={selected} source={newTask?.source} data={data}

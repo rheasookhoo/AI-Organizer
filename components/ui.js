@@ -53,7 +53,7 @@ export function RecordAttribution({ attribution }) {
 
 export function Empty({ icon: Icon = Inbox, title, children, action }) {
   return <div className="empty">
-    <span className="empty-icon"><Icon size={23} /></span>
+    <span className="empty-icon" aria-hidden="true"><Icon size={22} /></span>
     <strong>{title}</strong>{children && <p>{children}</p>}{action}
   </div>;
 }
